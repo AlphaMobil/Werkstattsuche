@@ -176,7 +176,7 @@ def main():
     db = DB(os.environ['SUPABASE_URL'], os.environ['SUPABASE_SERVICE_ROLE_KEY'])
     jetzt = datetime.now(timezone.utc).isoformat(timespec='seconds')
     status = {r['key']: r['value'] for r in db.select('sync_state')}
-    seit = status.get('kommentare_seit')  # beim ersten Lauf: alle Kommentare
+    seit = status.get("kommentare_seit") or None  # leer = alle Kommentare neu holen
 
     partner, karten, work = [], [], []
     for bid in boards:
