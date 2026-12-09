@@ -39,17 +39,43 @@
     return c.auth.getSession().then(function (r) {
       if (r.data && r.data.session) return true;
       shell(id, title, eyebrow, '<form class="dash-panel crm-login" id="' + id + '-login"><div class="dash-panel-title">Anmelden</div>' +
-        '<p class="dash-hint">Kundendaten sind geschützt. Gib deine Alpha-Mobil-Adresse ein, du bekommst einen Anmeldelink per E-Mail.</p>' +
+        '<p class="dash-hint">Kundendaten sind geschützt. Gib deine Alpha-Mobil-Adresse ein. Du bekommst eine E-Mail mit einem Anmeldecode (und einem Link).</p>' +
         '<input type="email" required autocomplete="email" placeholder="name@alpha-mobil.com" id="' + id + '-mail">' +
-        '<button class="dash-btn" type="submit">Anmeldelink schicken</button><p class="dash-hint" id="' + id + '-msg" style="margin-top:10px"></p></form>');
+        '<button class="dash-btn" type="submit" id="' + id + '-send">Code schicken</button>' +
+        '<div id="' + id + '-codebox" style="display:none;margin-top:14px"><input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code aus der E-Mail" id="' + id + '-code">' +
+        '<button class="dash-btn" type="button" id="' + id + '-verify">Anmelden</button></div>' +
+        '<p class="dash-hint" id="' + id + '-msg" style="margin-top:10px"></p></form>');
+      var msg = $(id + '-msg');
+      var deutsch = function (m) {
+        var t = String(m || ''), s = t.match(/after (\d+) seconds?/);
+        if (s) return 'Bitte ' + s[1] + ' Sekunden warten, bevor ein neuer Code angefordert wird.';
+        if (/expired|invalid/i.test(t)) return 'Der Code ist falsch oder abgelaufen. Bitte neu anfordern.';
+        if (/rate limit/i.test(t)) return 'Zu viele Versuche. Bitte ein paar Minuten warten.';
+        return 'Fehler: ' + t;
+      };
       $(id + '-login').addEventListener('submit', function (e) {
         e.preventDefault();
-        var mail = $(id + '-mail').value.trim(), msg = $(id + '-msg');
+        var mail = $(id + '-mail').value.trim();
         msg.textContent = 'Wird gesendet …';
         c.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: location.origin + location.pathname } }).then(function (res) {
-          msg.textContent = res.error ? 'Fehler: ' + res.error.message : 'Link ist unterwegs. Bitte im Postfach öffnen (in diesem Browser).';
+          if (res.error) { msg.textContent = deutsch(res.error.message); return; }
+          $(id + '-codebox').style.display = 'block';
+          $(id + '-send').textContent = 'Code neu schicken';
+          msg.textContent = 'E-Mail ist unterwegs. Gib den Code hier ein. Den Link in der E-Mail brauchst du nicht, wenn du die App nutzt.';
+          $(id + '-code').focus();
         });
       });
+      var verify = function () {
+        var mail = $(id + '-mail').value.trim(), code = $(id + '-code').value.replace(/\D/g, '');
+        if (code.length < 6) { msg.textContent = 'Bitte den Code aus der E-Mail eingeben.'; return; }
+        msg.textContent = 'Wird geprüft …';
+        c.auth.verifyOtp({ email: mail, token: code, type: 'email' }).then(function (res) {
+          if (res.error) { msg.textContent = deutsch(res.error.message); return; }
+          rerender();
+        });
+      };
+      $(id + '-verify').addEventListener('click', verify);
+      $(id + '-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); verify(); } });
       return false;
     });
   }
