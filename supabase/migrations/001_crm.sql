@@ -165,3 +165,4 @@ grant select on all tables in schema public to authenticated;
 grant insert, update, delete on customers, vehicles, internal_tasks to authenticated;
 grant update (customer_id, zuordnung) on cases to authenticated;
 grant execute on function is_team() to authenticated;
+revoke execute on function is_team() from public, anon;
