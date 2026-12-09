@@ -155,3 +155,13 @@ grant update (customer_id, zuordnung) on cases to authenticated;
 do $$ begin
   alter publication supabase_realtime add table internal_tasks;
 exception when others then null; end $$;
+
+-- Neue Supabase-Projekte vergeben keine Tabellenrechte mehr automatisch an die API-Rollen.
+-- RLS oben regelt weiterhin, welche Zeilen angemeldete Nutzer sehen.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role, authenticated;
+grant select on all tables in schema public to authenticated;
+grant insert, update, delete on customers, vehicles, internal_tasks to authenticated;
+grant update (customer_id, zuordnung) on cases to authenticated;
+grant execute on function is_team() to authenticated;
