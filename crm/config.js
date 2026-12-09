@@ -2,6 +2,6 @@
  * Daten gibt die Datenbank nur an angemeldete Team-Mitglieder heraus (Row Level Security).
  * Den service_role-Schlüssel NIE hier eintragen – der gehört nur in die GitHub-Secrets. */
 window.AM_SUPABASE = {
-  url: '',
-  anonKey: ''
+  url: 'https://dinurazeotwwmuhjmrcn.supabase.co',
+  anonKey: 'sb_publishable_auek7FvKD0updfJySTv3MA_JwL1U6Pz'
 };
