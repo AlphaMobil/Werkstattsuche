@@ -27,6 +27,7 @@ TRELLO = 'https://api.trello.com/1'
 
 # ---------------------------------------------------------------- HTTP-Helfer
 def _http(req, versuche=4):
+    letzter = None
     for v in range(versuche):
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
@@ -34,11 +35,12 @@ def _http(req, versuche=4):
                 return json.loads(body) if body else None, r.headers
         except urllib.error.HTTPError as e:
             if e.code == 429 or e.code >= 500:
-                time.sleep(5 * (v + 1)); continue
+                letzter = f"HTTP {e.code}: {e.read()[:200]!r}"; time.sleep(5 * (v + 1)); continue
             raise RuntimeError(f'HTTP {e.code} bei {req.full_url.split("?")[0]}: {e.read()[:300]!r}') from None
-        except urllib.error.URLError:
+        except (urllib.error.URLError, OSError) as e:  # Verbindungsabbruch, Zeitüberschreitung
+            letzter = e
             time.sleep(5 * (v + 1))
-    raise RuntimeError(f'nicht erreichbar: {req.full_url.split("?")[0]}')
+    raise RuntimeError(f'nicht erreichbar: {req.full_url.split("?")[0]} ({letzter!r})')
 
 
 def trello(pfad, **params):
@@ -65,10 +67,16 @@ class DB:
             if not rows or len(rows) < 1000: return out
             off += 1000
 
+    def delete(self, tabelle, ids):
+        for i in range(0, len(ids), 100):
+            liste = ','.join(ids[i:i + 100])
+            req = urllib.request.Request(f'{self.base}/{tabelle}?id=in.({liste})', method='DELETE', headers=dict(self.h, Prefer='return=minimal'))
+            _http(req)
+
     def upsert(self, tabelle, rows, konflikt, ignorieren=False):
         prefer = 'resolution=' + ('ignore' if ignorieren else 'merge') + '-duplicates,return=minimal'
-        for i in range(0, len(rows), 500):
-            teil = rows[i:i + 500]
+        for i in range(0, len(rows), 200):
+            teil = rows[i:i + 200]
             req = urllib.request.Request(f'{self.base}/{tabelle}?on_conflict={konflikt}', method='POST',
                                          data=json.dumps(teil, ensure_ascii=False).encode(),
                                          headers=dict(self.h, Prefer=prefer))
@@ -133,16 +141,80 @@ def norm_name(s):
 
 def schluessel(f):
     keys = []
-    for t in re.split(r'[,/;]| oder ', f.get('Telefon', '')):
-        if norm_tel(t): keys.append(('tel', norm_tel(t)))
+    for t in re.split(r'[,/;]| oder ', f.get('Telefon', '')) + list(f.get('_tel_extra') or []):
+        if norm_tel(t) and ('tel', norm_tel(t)) not in keys: keys.append(('tel', norm_tel(t)))
     mail = (f.get('E-Mail') or '').strip().lower()
     if re.match(r'[^@\s]+@[^@\s]+\.[a-z]{2,}$', mail): keys.append(('email', mail))
-    fin = re.sub(r'[^A-Z0-9]', '', (f.get('FIN') or '').upper())
-    if len(fin) >= 6: keys.append(('fin', fin))
+    fin = norm_fin(f.get('FIN'))
+    if echte_fin(fin): keys.append(('fin', fin))
     plz = re.sub(r'\D', '', f.get('PLZ', ''))[:5]
     nm = norm_name(f.get('Name'))
     if nm and len(plz) == 5: keys.append(('name_plz', f'{nm}|{plz}'))
     return keys
+
+
+ALIASE = {
+    'name': 'Name', 'name, vorname': 'Name', 'vorname, name': 'Name', 'name/vorname': 'Name', 'vorname name': 'Name', 'kunde': 'Name',
+    'strasse': 'Strasse', 'straße': 'Strasse', 'str.': 'Strasse', 'anschrift': 'Strasse', 'adresse': 'Strasse',
+    'plz': 'PLZ', 'postleitzahl': 'PLZ', 'ort': 'Ort', 'wohnort': 'Ort', 'stadt': 'Ort',
+    'telefon': 'Telefon', 'tel': 'Telefon', 'tel.': 'Telefon', 'telefonnummer': 'Telefon', 'mobil': 'Telefon2', 'handy': 'Telefon2', 'mobilnummer': 'Telefon2',
+    'e-mail': 'E-Mail', 'email': 'E-Mail', 'mail': 'E-Mail',
+    'fahrzeugmodell': 'Fahrzeug', 'fahrzeug': 'Fahrzeug', 'modell': 'Fahrzeug',
+    'fahrgestellnummer': 'FIN', 'fahrgestellnr': 'FIN', 'fahrgestellnr.': 'FIN', 'fahrgestell-nr': 'FIN', 'fin': 'FIN', 'vin': 'FIN',
+    'km-stand': 'km', 'km stand': 'km', 'kilometerstand': 'km', 'kaufdatum': 'Kaufdatum',
+}
+RE_MAIL = re.compile(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}')
+RE_TEL = re.compile(r'(?<!\d)(?<!\d\.)(?:\+49|0049|0)[\s\-/]?[1-9][\d\s\-/]{5,16}\d(?![\d.])')
+RE_FIN = re.compile(r'\b[A-Z0-9]{17}\b')
+EIGENE = ('alpha-mobil', 'alphamobil')
+
+
+def lesen(karte):
+    """Kartendaten wie die Fallübersicht lesen und um ältere, unbeschriftete Formate ergänzen."""
+    desc = karte.get('desc') or ''
+    f = parse_desc(desc)
+    sauber = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', desc).replace('**', '')
+    for z in sauber.splitlines():
+        m = re.match(r'\s*([A-Za-zÄÖÜäöüß.,/\- ]{2,30}?)\s*(?::|\t)\s*(.+)$', z)
+        if not m: continue
+        feld = ALIASE.get(m.group(1).strip().lower())
+        wert = m.group(2).strip()
+        if feld and wert and wert not in ('-', '.', '–'):
+            f.setdefault(feld, wert[:120])
+    text = (karte.get('name') or '') + '\n' + sauber
+    if not f.get('E-Mail'):
+        mails = [x for x in RE_MAIL.findall(text) if not any(e in x.lower() for e in EIGENE)]
+        if mails: f['E-Mail'] = mails[0]
+    tels = [t for t in RE_TEL.findall(text) if 9 <= len(re.sub(r'\D', '', t)) <= 14]
+    if len(re.sub(r'\D', '', f.get('Telefon', ''))) < 6:
+        f.pop('Telefon', None)
+        ersatz = f.get('Telefon2') or (tels[0].strip() if tels else '')
+        if ersatz: f['Telefon'] = ersatz
+    f['_tel_extra'] = [f.get('Telefon2', '')] + tels
+    if not f.get('FIN'):
+        for kand in RE_FIN.findall(text.upper()):
+            if sum(ch.isdigit() for ch in kand) >= 4 and sum(ch.isalpha() for ch in kand) >= 2:
+                f['FIN'] = kand; break
+    if not f.get('PLZ'):
+        m = re.match(r'\D{0,20}?(\d{5})\s+([A-ZÄÖÜ][\wäöüß\-]+)', karte.get('name') or '')
+        if m:
+            f['PLZ'] = m.group(1); f.setdefault('Ort', m.group(2))
+    if not f.get('Name'):
+        # Titel wie "49088 Osnabrück, Funke Sven – ..." → Name hinter Ort und Komma
+        m = re.search(r'\d{5}\s+[A-ZÄÖÜ][\wäöüß\-]+(?:\s[A-ZÄÖÜ][\wäöüß\-]+)?\s*,\s*((?:[A-ZÄÖÜ][a-zäöüß\-]+\s?){2,3})', karte.get('name') or '')
+        if m: f['Name'] = m.group(1).strip()
+    return f
+
+
+def norm_fin(s):
+    s = re.sub(r'[^A-Z0-9]', '', (s or '').upper())
+    return s.replace('O', '0').replace('I', '1').replace('Q', '0')
+
+
+def echte_fin(fin):
+    """Nur echte Fahrgestellnummern verbinden Kunden – keine Platzhalter wie 000000000, Modellcodes oder 'nicht vorhanden'."""
+    return (len(fin) == 17 and len(set(fin)) > 4
+            and sum(c.isdigit() for c in fin) >= 4 and sum(c.isalpha() for c in fin) >= 2)
 
 
 def angelegt(card_id):
@@ -215,13 +287,17 @@ def main():
     # Karten über gemeinsame Merkmale zu Gruppen verbinden
     uf, felder, keys, namen = UF(), {}, {}, {}
     for k in karten:
-        f = parse_desc(k.get('desc')); felder[k['id']] = f
+        f = lesen(k); felder[k['id']] = f
         keys[k['id']] = schluessel(f)
         for key in keys[k['id']]:
-            namen.setdefault(key, set()).add(norm_name(f.get('Name')) or k['id'])
-    # Merkmale, die bei vielen verschiedenen Namen vorkommen (z. B. Firmen- oder Werkstattnummer),
-    # verbinden keine Kunden – sonst würden fremde Fälle in einem Konto landen.
-    sammel = {key for key, n in namen.items() if len(n) > 3}
+            nm = norm_name(f.get('Name'))
+            if nm: namen.setdefault(key, set()).add(nm)
+    # Ein Merkmal (Telefon, E-Mail, FIN) verbindet nur Karten mit passendem Namen. Taucht es bei
+    # verschiedenen Personen auf (Haushalt, Händler, weiterverkauftes Fahrzeug), wird es nicht genutzt.
+    def passt(a, b):
+        return bool({t for t in a.split() if len(t) >= 3} & {t for t in b.split() if len(t) >= 3})
+    sammel = {key for key, n in namen.items()
+              if key[0] != 'name_plz' and any(not passt(a, b) for a in n for b in n)}
     for k in karten:
         keys[k['id']] = [key for key in keys[k['id']] if key not in sammel]
     for k in karten:
@@ -236,14 +312,18 @@ def main():
         gruppen.setdefault(uf.find(('card', k['id'])), []).append(k)
 
     neue_kunden, kunden_upd, key_rows, fahrzeuge, zuordnung = [], [], [], {}, {}
-    for gk in gruppen.values():
+    vergeben = set()
+    # größte Gruppen zuerst: sie behalten ihr bisheriges Konto, falls früher zu viel zusammengelegt wurde
+    for gk in sorted(gruppen.values(), key=len, reverse=True):
         # vorhandenes Konto wiederverwenden (über Karte oder Merkmal), sonst neu anlegen
         treffer = [vorhanden[k['id']]['customer_id'] for k in gk if vorhanden.get(k['id'], {}).get('customer_id') in kunden]
         treffer += [key_kunde[key] for k in gk for key in keys[k['id']] if key_kunde.get(key) in kunden]
+        treffer = [t for t in treffer if t not in vergeben]
         if treffer:
             cid = max(set(treffer), key=treffer.count)
         else:
             cid = str(uuid.uuid4())
+        vergeben.add(cid)
         neu = cid not in kunden
         gk.sort(key=lambda k: k['id'])  # alt → neu
         daten = {}
@@ -255,7 +335,7 @@ def main():
                 if wert: daten[feld] = wert
             daten['partner_id'] = k['_board']
             if f.get('Fahrzeug') or f.get('FIN'):
-                fin = re.sub(r'[^A-Z0-9]', '', (f.get('FIN') or '').upper())
+                fin = norm_fin(f.get('FIN'))
                 sk = fin or 'modell:' + (f.get('Fahrzeug') or '').strip().lower()
                 v = fahrzeuge.setdefault((cid, sk), {'customer_id': cid, 'schluessel': sk})
                 for feld, wert in (('modell', f.get('Fahrzeug')), ('fin', f.get('FIN')), ('km', f.get('km')),
@@ -277,8 +357,9 @@ def main():
     # Alle Zeilen einer Anfrage brauchen dieselben Spalten
     spalten = ['id', 'name', 'firma', 'strasse', 'plz', 'ort', 'telefon', 'email', 'partner_id', 'aktualisiert']
     einheitlich = lambda rows, cols: [{c: r.get(c) for c in cols} for r in rows]
-    db.upsert('customers', einheitlich(neue_kunden + kunden_upd, spalten), 'id')
-    db.upsert('customer_keys', list({(r['kind'], r['value']): r for r in key_rows}.values()), 'kind,value', ignorieren=True)
+    # Zwei Gruppen können auf dasselbe Konto zeigen: je Konto nur eine Zeile senden
+    db.upsert('customers', einheitlich(list({r['id']: r for r in neue_kunden + kunden_upd}.values()), spalten), 'id')
+    db.upsert('customer_keys', list({(r['kind'], r['value']): r for r in key_rows}.values()), 'kind,value')
     vcols = ['customer_id', 'schluessel', 'modell', 'fin', 'km', 'kaufdatum', 'inspektion', 'aktualisiert']
     db.upsert('vehicles', einheitlich(list(fahrzeuge.values()), vcols), 'customer_id,schluessel')
 
@@ -296,11 +377,16 @@ def main():
             'liste': liste, 'status': st, 'archiviert': bool(k.get('closed')),
             'faellig': k.get('due'), 'faellig_erledigt': k.get('dueComplete'),
             'angelegt': angelegt(k['id']), 'letzte_aktivitaet': k.get('dateLastActivity'),
-            'url': k.get('shortUrl') or k.get('url'), 'felder': felder[k['id']],
+            'url': k.get('shortUrl') or k.get('url'), 'felder': {a: b for a, b in felder[k['id']].items() if not a.startswith('_') and a != 'Telefon2'},
             'labels': [l.get('name') for l in (k.get('labels') or []) if l.get('name')],
             'synced_at': jetzt,
         })
     db.upsert('cases', faelle, 'id')
+    # Konten, die durch bessere Zuordnung leer geworden sind (automatisch angelegt, nie bearbeitet), entfernen
+    belegt = {f['customer_id'] for f in faelle if f['customer_id']}
+    belegt |= {r['customer_id'] for r in vorhanden.values() if r.get('zuordnung') == 'manuell' and r.get('customer_id')}
+    leer = [r['id'] for r in db.select('customers', 'id,manuell,notiz') if r['id'] not in belegt and not r.get('manuell') and not r.get('notiz')]
+    db.delete('customers', leer)
     bekannt = {k['id'] for k in karten}
     db.upsert('case_work', [w for w in work if w['case_id'] in bekannt], 'id')
     db.upsert('sync_state', [{'key': 'kommentare_seit', 'value': jetzt}, {'key': 'letzter_abgleich', 'value': jetzt}], 'key')
@@ -308,6 +394,7 @@ def main():
     ohne = sum(1 for f in faelle if not f['customer_id'])
     zeile = (f'{len(karten)} Karten aus {len(partner)} Boards · {len(neue_kunden)} neue Kundenkonten · '
              f'{len(kunden_upd)} aktualisiert · {ohne} Karten ohne Kundenkonto')
+    zeile += f' · {len(leer)} leere Konten zusammengeführt'
     print(zeile)
     print('::notice::' + zeile)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
