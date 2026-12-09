@@ -1,8 +1,6 @@
 name: CRM-Abgleich Trello → Supabase
 
 on:
-  push:
-    branches: [claude/crm-zuordnung]   # nur zum Testen vor dem Mergen, wird wieder entfernt
   workflow_dispatch:        # "Jetzt abgleichen" im Dashboard bzw. hier per Hand
   schedule:
     - cron: '41 * * * *'    # stündlich, jeweils um :41 (UTC)
