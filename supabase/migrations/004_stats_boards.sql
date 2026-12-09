@@ -6,9 +6,8 @@
 --    Kb an Kd, abgelehnt, Rechnung schreiben)
 -- * überfällig = Fälligkeit überschritten ODER seit 6+ Wochen (42 Tage) im System
 -- * ohne Bewegung = 7+ Tage keine Aktivität
--- p_boards: nur diese Trello-Boards (IDs oder Kurzlinks) zählen, wie die Team-Übersicht; leer = alle
-drop function if exists public.crm_stats();
-create or replace function public.crm_stats(p_boards text[] default null) returns json
+-- p_boards: nur diese Trello-Boards (IDs oder Kurzlinks) zählen, wie die Team-Übersicht (Überladung; crm_stats() ohne Argument zählt alle Boards)
+create or replace function public.crm_stats(p_boards text[]) returns json
 language sql stable security invoker set search_path = public as $$
 with c as (
   select *, (not archiviert and not coalesce(faellig_erledigt, false)
