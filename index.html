@@ -5676,7 +5676,7 @@
     if (getTodoUrl() && !myName()) getDispatchUserName();
     loadTodos();
     loadNoReaction();
-    if (window.AMCRM && window.AMCRM.renderStats) window.AMCRM.renderStats('am-dash-stats');
+    if (window.AMCRM && window.AMCRM.renderStats) window.AMCRM.renderStats('am-dash-stats', (getTrelloConfig() || {}).boardIds);
     updateNavActive();
   }
 
