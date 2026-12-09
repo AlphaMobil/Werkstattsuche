@@ -308,14 +308,18 @@ def main():
         gruppen.setdefault(uf.find(('card', k['id'])), []).append(k)
 
     neue_kunden, kunden_upd, key_rows, fahrzeuge, zuordnung = [], [], [], {}, {}
-    for gk in gruppen.values():
+    vergeben = set()
+    # größte Gruppen zuerst: sie behalten ihr bisheriges Konto, falls früher zu viel zusammengelegt wurde
+    for gk in sorted(gruppen.values(), key=len, reverse=True):
         # vorhandenes Konto wiederverwenden (über Karte oder Merkmal), sonst neu anlegen
         treffer = [vorhanden[k['id']]['customer_id'] for k in gk if vorhanden.get(k['id'], {}).get('customer_id') in kunden]
         treffer += [key_kunde[key] for k in gk for key in keys[k['id']] if key_kunde.get(key) in kunden]
+        treffer = [t for t in treffer if t not in vergeben]
         if treffer:
             cid = max(set(treffer), key=treffer.count)
         else:
             cid = str(uuid.uuid4())
+        vergeben.add(cid)
         neu = cid not in kunden
         gk.sort(key=lambda k: k['id'])  # alt → neu
         daten = {}
@@ -351,7 +355,7 @@ def main():
     einheitlich = lambda rows, cols: [{c: r.get(c) for c in cols} for r in rows]
     # Zwei Gruppen können auf dasselbe Konto zeigen: je Konto nur eine Zeile senden
     db.upsert('customers', einheitlich(list({r['id']: r for r in neue_kunden + kunden_upd}.values()), spalten), 'id')
-    db.upsert('customer_keys', list({(r['kind'], r['value']): r for r in key_rows}.values()), 'kind,value', ignorieren=True)
+    db.upsert('customer_keys', list({(r['kind'], r['value']): r for r in key_rows}.values()), 'kind,value')
     vcols = ['customer_id', 'schluessel', 'modell', 'fin', 'km', 'kaufdatum', 'inspektion', 'aktualisiert']
     db.upsert('vehicles', einheitlich(list(fahrzeuge.values()), vcols), 'customer_id,schluessel')
 
