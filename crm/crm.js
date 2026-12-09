@@ -208,7 +208,7 @@
     Promise.all([
       sb.from('customers').select('*').eq('id', id).single(),
       sb.from('vehicles').select('*').eq('customer_id', id).order('aktualisiert', { ascending: false }),
-      sb.from('cases').select('id,titel,liste,status,archiviert,angelegt,letzte_aktivitaet,faellig,url,partner_id,zuordnung,felder,case_work(id,art,text,erledigt,datum)').eq('customer_id', id).order('angelegt', { ascending: false })
+      sb.from('cases').select('id,titel,liste,status,archiviert,angelegt,letzte_aktivitaet,faellig,url,partner_id,zuordnung,felder,case_work(id,art,text,erledigt,datum),case_parts(id,teil,menge,status,lf,re,umlagerung,satz,datum)').eq('customer_id', id).order('angelegt', { ascending: false })
     ]).then(function (r) {
       if (r[0].error) { box.innerHTML = '<div class="dash-panel"><div class="dash-error">' + esc(r[0].error.message) + '</div></div>'; return; }
       var k = r[0].data, vs = fahrzeuge(r[1].data || []), cs = r[2].data || [];
@@ -217,7 +217,9 @@
       var offene = cs.filter(function (c) { return c.status === 'offen' && !c.archiviert; });
       var akt = offene[0] || cs[0] || null;
       var seit = cs.length ? cs[cs.length - 1].angelegt : k.erstellt;
-      var koms = [], checks = 0;
+      var koms = [], checks = 0, teile = [];
+      cs.forEach(function (c) { (c.case_parts || []).forEach(function (t) { teile.push({ t: t, c: c }); }); });
+      teile.sort(function (a, b) { return (b.t.datum || '').localeCompare(a.t.datum || ''); });
       cs.forEach(function (c) { (c.case_work || []).forEach(function (w) { if (w.art === 'kommentar') koms.push(w); else if (w.erledigt) checks++; }); });
       var erl = cs.filter(function (c) { return c.status === 'erledigt' && c.letzte_aktivitaet; });
       var dauer = erl.length ? Math.round(erl.reduce(function (a, c) { return a + tage(c.angelegt, c.letzte_aktivitaet); }, 0) / erl.length) : null;
@@ -255,7 +257,7 @@
             return (i === 2 ? '<details class="ak-more"><summary>' + (vs.length - 2) + ' weitere</summary>' : '') + '<div class="ak-veh"><b>' + esc(v.modell || 'Fahrzeug') + '</b>' + (v.fin ? '<span class="fin">FIN ' + esc(v.fin) + '</span>' : '') + '</div><dl>' +
               dl('Kilometerstand', v.km ? v.km + (/km/i.test(v.km) ? '' : ' km') : '') + dl('Inspektion', v.inspektion) + dl('Kaufdatum', v.kaufdatum) + '</dl>'; }).join('') + (vs.length > 2 ? '</details>' : '') : '<p class="am-sub">Keins erfasst.</p>') + '</div>' +
         '</aside><section class="ak-card ak-main">' +
-          '<div class="ak-tabs" role="tablist"><button type="button" data-t="ueb" class="on">Übersicht</button><button type="button" data-t="faelle">Fälle (' + cs.length + ')</button><button type="button" data-t="notiz">Notizen</button></div>' +
+          '<div class="ak-tabs" role="tablist"><button type="button" data-t="ueb" class="on">Übersicht</button><button type="button" data-t="faelle">Fälle (' + cs.length + ')</button><button type="button" data-t="teile">Ersatzteile (' + teile.length + ')</button><button type="button" data-t="notiz">Notizen</button></div>' +
           '<div data-p="ueb">' +
             '<div class="am-strip">' + stat('Fälle', cs.length) +
             stat('Tage im aktuellen Status', (offene[0] && offene[0].letzte_aktivitaet ? tage(offene[0].letzte_aktivitaet) : '–')) +
@@ -274,6 +276,7 @@
             cs.map(function (c) { return '<tr data-case="' + esc(c.id) + '"><td>' + fmtD(c.angelegt) + '</td><td><button type="button" class="ak-lnk" data-case="' + esc(c.id) + '">' + esc(c.titel) + '</button></td><td class="ak-hs">' + esc(kurz(pName(c.partner_id))) + '</td><td>' + stBadge(c) + '</td><td class="r">' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">Öffnen ↗</a>' : '') + '</td></tr>'; }).join('') +
             '</tbody></table></div></div>' +
           '<div data-p="faelle" hidden><div class="crm-tl">' + cs.map(caseCard).join('') + '</div></div>' +
+          '<div data-p="teile" hidden>' + teileHTML(teile) + '</div>' +
           '<div data-p="notiz" hidden>' + (k.notiz ? '<div class="crm-note">' + esc(k.notiz) + '</div>' : '<p class="am-sub">Noch keine Notiz.</p>') + '<button type="button" class="crm-btn2" id="crm-edit2">Notiz bearbeiten</button></div>' +
         '</section></div>';
       $('crm-edit').onclick = $('crm-edit2').onclick = function () { editCustomer(k); };
@@ -296,6 +299,22 @@
     vs.forEach(function (v) { var key = echt(v.fin) ? norm(v.fin) : 'm:' + String(v.modell || '').toLowerCase(); if (seen[key]) return; seen[key] = 1; out.push(v); });
     var mitFin = out.filter(function (v) { return echt(v.fin); });
     return mitFin.length ? mitFin : out.slice(0, 1);
+  }
+  // Ersatzteile, die der Abgleich aus den Trello-Kommentaren gelesen hat (tools/crm/teile.py)
+  var TEIL_ST = { ausgebucht: 'Ausgebucht', verbaut: 'Verbaut', versendet: 'Versendet', bestellt: 'Bestellt', 'benötigt': 'Benötigt' };
+  function beleg(t) { return [t.lf ? 'LF ' + t.lf : '', t.re ? 'RE ' + t.re : '', t.umlagerung ? t.umlagerung : ''].filter(Boolean).join(' · '); }
+  function teileHTML(teile, ohneFall) {
+    if (!teile.length) return '<p class="am-sub">In den Kommentaren wurden keine Ersatzteile erkannt.</p>';
+    var sum = {};
+    teile.forEach(function (x) { sum[x.t.teil] = (sum[x.t.teil] || 0) + (x.t.menge || 1); });
+    var top = Object.keys(sum).sort(function (a, b) { return sum[b] - sum[a]; });
+    return (ohneFall ? '' : '<div class="ak-parts-sum">' + top.map(function (n) { return '<span>' + esc(n) + (sum[n] > 1 ? ' <b>' + sum[n] + '×</b>' : '') + '</span>'; }).join('') + '</div>') +
+      '<div class="ak-tw"><table class="ak-table"><thead><tr><th>Datum</th><th>Teil</th><th class="r">Menge</th><th>Status</th>' + (ohneFall ? '' : '<th>Fall</th><th class="ak-hs">Fahrzeug</th>') + '<th class="ak-hs">Beleg</th></tr></thead><tbody>' +
+      teile.map(function (x) { var t = x.t, c = x.c || {}, f = c.felder || {};
+        return '<tr title="' + esc(t.satz || '') + '"><td>' + fmtD(t.datum) + '</td><td>' + esc(t.teil) + '</td><td class="r">' + (t.menge || 1) + '</td><td>' + esc(TEIL_ST[t.status] || t.status || '') + '</td>' +
+          (ohneFall ? '' : '<td><button type="button" class="ak-lnk" data-case="' + esc(c.id) + '">' + esc(c.titel || '') + '</button></td><td class="ak-hs">' + esc([f.Fahrzeug, f.FIN].filter(Boolean).join(' · ')) + '</td>') +
+          '<td class="ak-hs">' + esc(beleg(t)) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' + (ohneFall ? '' : '<p class="am-sub" style="margin-top:8px">Automatisch aus den Trello-Kommentaren gelesen, bei jedem Abgleich neu. Mit der Maus über eine Zeile zeigt den Satz aus dem Kommentar.</p>');
   }
   function stat(l, v, cls) { return '<div class="' + (cls || '') + '"><b>' + v + '</b><span>' + l + '</span></div>'; }
   function dl(l, v) { return v ? '<div><dt>' + l + '</dt><dd>' + esc(v) + '</dd></div>' : ''; }
@@ -343,7 +362,7 @@
   }
 
   function openCase(id) {
-    sb.from('cases').select('*,case_work(id,art,text,erledigt,datum,autor)').eq('id', id).single().then(function (r) {
+    sb.from('cases').select('*,case_work(id,art,text,erledigt,datum,autor),case_parts(id,teil,menge,status,lf,re,umlagerung,satz,datum)').eq('id', id).single().then(function (r) {
       if (r.error) return;
       var c = r.data, f = c.felder || {};
       var checks = (c.case_work || []).filter(function (x) { return x.art === 'check'; });
@@ -353,6 +372,7 @@
         '<p style="margin:0 0 10px">' + stBadge(c) + ' <span class="crm-badge">' + esc(pName(c.partner_id)) + '</span> <span class="dash-meta">angelegt ' + fmtD(c.angelegt) + (c.faellig ? ' · fällig ' + fmtD(c.faellig) : '') + '</span></p>' +
         (felder.length ? '<div class="crm-facts">' + felder.map(function (x) { return fact(x, f[x]); }).join('') + '</div>' : '') +
         (checks.length ? '<div class="crm-sub">Checkliste</div><ul class="crm-work">' + checks.map(function (x) { return '<li>' + (x.erledigt ? '✅ ' : '⬜ ') + esc(x.text) + '</li>'; }).join('') + '</ul>' : '') +
+        ((c.case_parts || []).length ? '<div class="crm-sub">Ersatzteile</div>' + teileHTML(c.case_parts.slice().sort(function (a, b) { return (b.datum || '').localeCompare(a.datum || ''); }).map(function (t) { return { t: t, c: c }; }), true) : '') +
         (kom.length ? '<div class="crm-sub">Durchgeführte Arbeiten und Verlauf</div><ul class="crm-work">' + kom.map(function (x) { return '<li>' + esc(x.text) + '<small>' + esc(x.autor || '') + ' · ' + fmtD(x.datum) + '</small></li>'; }).join('') + '</ul>' : '') +
         '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Kartenbeschreibung</summary><div class="crm-desc">' + esc(c.beschreibung) + '</div></details>' +
         '<div class="crm-acts">' + (c.url ? '<a class="crm-trello" href="' + esc(c.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') +

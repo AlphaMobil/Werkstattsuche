@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HIER, '..', 'falluebersicht'))
 from build import parse_desc, DONE, CLOSED  # gleiche Leseregeln wie die Fallübersicht
+sys.path.insert(0, HIER)
+import teile  # Ersatzteile aus Kommentaren
 
 TRELLO = 'https://api.trello.com/1'
 
@@ -72,6 +74,10 @@ class DB:
             liste = ','.join(ids[i:i + 100])
             req = urllib.request.Request(f'{self.base}/{tabelle}?id=in.({liste})', method='DELETE', headers=dict(self.h, Prefer='return=minimal'))
             _http(req)
+
+    def delete_where(self, tabelle, filter_):
+        req = urllib.request.Request(f'{self.base}/{tabelle}?{filter_}', method='DELETE', headers=dict(self.h, Prefer='return=minimal'))
+        _http(req)
 
     def upsert(self, tabelle, rows, konflikt, ignorieren=False):
         prefer = 'resolution=' + ('ignore' if ignorieren else 'merge') + '-duplicates,return=minimal'
@@ -393,17 +399,33 @@ def main():
     db.delete('customers', leer)
     bekannt = {k['id'] for k in karten}
     db.upsert('case_work', [w for w in work if w['case_id'] in bekannt], 'id')
+    n_teile = ersatzteile(db, jetzt)
     db.upsert('sync_state', [{'key': 'kommentare_seit', 'value': jetzt}, {'key': 'letzter_abgleich', 'value': jetzt}], 'key')
 
     ohne = sum(1 for f in faelle if not f['customer_id'])
     zeile = (f'{len(karten)} Karten aus {len(partner)} Boards · {len(neue_kunden)} neue Kundenkonten · '
              f'{len(kunden_upd)} aktualisiert · {ohne} Karten ohne Kundenkonto')
-    zeile += f' · {len(leer)} leere Konten zusammengeführt'
+    zeile += f' · {len(leer)} leere Konten zusammengeführt · {n_teile} Ersatzteile aus Kommentaren'
     print(zeile)
     print('::notice::' + zeile)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
             f.write('- ' + zeile + '\n')
+
+
+def ersatzteile(db, jetzt):
+    """Alle Kommentare bei jedem Lauf neu auswerten, damit verbesserte Regeln auch für alte Kommentare gelten."""
+    rows = []
+    for w in db.select('case_work', 'id,case_id,text,datum', 'art=eq.kommentar'):
+        for i, t in enumerate(teile.erkennen(w.get('text') or '')):
+            rows.append({'id': f"{w['id']}:{i}", 'case_id': w['case_id'], 'work_id': w['id'], 'teil': t['teil'],
+                         'menge': t.get('menge'), 'status': t.get('status'), 'lf': t.get('lf'), 're': t.get('re'),
+                         'umlagerung': t.get('umlagerung'), 'satz': (t.get('satz') or '')[:500],
+                         'datum': w.get('datum'), 'synced_at': jetzt})
+    db.upsert('case_parts', rows, 'id')
+    # Treffer, die nach geänderten Regeln oder gelöschten Kommentaren nicht mehr vorkommen
+    db.delete_where('case_parts', 'synced_at=lt.' + urllib.parse.quote(jetzt))
+    return len(rows)
 
 
 if __name__ == '__main__':
