@@ -167,12 +167,12 @@ def strasse_plz_ort(f):
 def main():
     fehlt = [v for v in ('TRELLO_KEY', 'TRELLO_TOKEN', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY') if not os.environ.get(v)]
     if fehlt:
-        print('Noch nicht eingerichtet – fehlende GitHub-Secrets: ' + ', '.join(fehlt) + '. Nichts geändert.')
-        return
+        print('::error::Noch nicht eingerichtet – fehlende GitHub-Secrets: ' + ', '.join(fehlt) + '. Nichts geändert.')
+        sys.exit(1)
     boards = boards_aus_env()
     if not boards:
-        print('Keine Boards angegeben (CRM_BOARDS oder FU_PARTNER). Nichts geändert.')
-        return
+        print('::error::Keine Boards angegeben (Variable CRM_BOARDS oder Secret FU_PARTNER). Nichts geändert.')
+        sys.exit(1)
     db = DB(os.environ['SUPABASE_URL'], os.environ['SUPABASE_SERVICE_ROLE_KEY'])
     jetzt = datetime.now(timezone.utc).isoformat(timespec='seconds')
     status = {r['key']: r['value'] for r in db.select('sync_state')}
@@ -302,10 +302,15 @@ def main():
     zeile = (f'{len(karten)} Karten aus {len(partner)} Boards · {len(neue_kunden)} neue Kundenkonten · '
              f'{len(kunden_upd)} aktualisiert · {ohne} Karten ohne Kundenkonto')
     print(zeile)
+    print('::notice::' + zeile)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
             f.write('- ' + zeile + '\n')
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception as e:
+        print(f'::error::Abgleich fehlgeschlagen: {e}')
+        raise
