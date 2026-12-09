@@ -180,7 +180,11 @@ def main():
 
     partner, karten, work = [], [], []
     for bid in boards:
-        b = trello(f'/boards/{bid}', fields='name,shortLink,url')
+        try:
+            b = trello(f'/boards/{bid}', fields='name,shortLink,url')
+        except RuntimeError as e:
+            print(f'::warning::Board {bid} übersprungen (kein Zugriff?): {e}')
+            continue
         partner.append({'id': b['id'], 'name': b['name'], 'short_link': b.get('shortLink'), 'url': b.get('url')})
         listen = {l['id']: l['name'] for l in trello(f'/boards/{bid}/lists', filter='all', fields='name')}
         ks = alle_karten(bid)
