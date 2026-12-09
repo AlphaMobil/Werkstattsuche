@@ -343,7 +343,8 @@ def main():
     # Alle Zeilen einer Anfrage brauchen dieselben Spalten
     spalten = ['id', 'name', 'firma', 'strasse', 'plz', 'ort', 'telefon', 'email', 'partner_id', 'aktualisiert']
     einheitlich = lambda rows, cols: [{c: r.get(c) for c in cols} for r in rows]
-    db.upsert('customers', einheitlich(neue_kunden + kunden_upd, spalten), 'id')
+    # Zwei Gruppen können auf dasselbe Konto zeigen: je Konto nur eine Zeile senden
+    db.upsert('customers', einheitlich(list({r['id']: r for r in neue_kunden + kunden_upd}.values()), spalten), 'id')
     db.upsert('customer_keys', list({(r['kind'], r['value']): r for r in key_rows}.values()), 'kind,value', ignorieren=True)
     vcols = ['customer_id', 'schluessel', 'modell', 'fin', 'km', 'kaufdatum', 'inspektion', 'aktualisiert']
     db.upsert('vehicles', einheitlich(list(fahrzeuge.values()), vcols), 'customer_id,schluessel')
