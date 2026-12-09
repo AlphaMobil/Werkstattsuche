@@ -202,6 +202,9 @@ def main():
                          'erledigt': None, 'datum': a.get('date'), 'autor': (a.get('memberCreator') or {}).get('fullName')})
         print(f"{b['name']}: {len(ks)} Karten")
 
+    if not partner:
+        print('::error::Kein einziges Board lesbar – TRELLO_KEY/TRELLO_TOKEN prüfen. Nichts geändert.')
+        sys.exit(1)
     db.upsert('partners', partner, 'id')
 
     # Bestand aus der Datenbank
