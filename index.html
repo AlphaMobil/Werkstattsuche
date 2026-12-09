@@ -1477,7 +1477,8 @@
   body.view-dashboard .console,
   body.view-dashboard #map-wrap,
   body.view-dashboard #error-box { display: none !important; }
-  .dash-inner { max-width: 1280px; margin: 0 auto; padding: 22px 24px 40px; }
+  .dash-inner { max-width: none; margin: 0; padding: 22px clamp(16px, 2.5vw, 40px) 40px; }
+  #settings-page .dash-inner { max-width: 1280px; margin: 0 auto; }
   .dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
   .dash-eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
   .dash-title { font-family: var(--font-display); font-size: 24px; font-weight: 700; margin: 0; }
