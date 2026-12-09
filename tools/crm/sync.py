@@ -146,7 +146,7 @@ def schluessel(f):
     mail = (f.get('E-Mail') or '').strip().lower()
     if re.match(r'[^@\s]+@[^@\s]+\.[a-z]{2,}$', mail): keys.append(('email', mail))
     fin = norm_fin(f.get('FIN'))
-    if len(fin) >= 8: keys.append(('fin', fin))
+    if echte_fin(fin): keys.append(('fin', fin))
     plz = re.sub(r'\D', '', f.get('PLZ', ''))[:5]
     nm = norm_name(f.get('Name'))
     if nm and len(plz) == 5: keys.append(('name_plz', f'{nm}|{plz}'))
@@ -209,6 +209,12 @@ def lesen(karte):
 def norm_fin(s):
     s = re.sub(r'[^A-Z0-9]', '', (s or '').upper())
     return s.replace('O', '0').replace('I', '1').replace('Q', '0')
+
+
+def echte_fin(fin):
+    """Nur echte Fahrgestellnummern verbinden Kunden – keine Platzhalter wie 000000000, Modellcodes oder 'nicht vorhanden'."""
+    return (len(fin) == 17 and len(set(fin)) > 4
+            and sum(c.isdigit() for c in fin) >= 4 and sum(c.isalpha() for c in fin) >= 2)
 
 
 def angelegt(card_id):
