@@ -1,0 +1,40 @@
+-- Kennzahlen für die Auswertung im Dashboard und im CRM.
+-- security invoker: es gelten die RLS-Regeln des angemeldeten Nutzers (nur Team).
+create or replace function public.crm_stats() returns json
+language sql stable security invoker set search_path = public as $$
+with c as (select *, (status = 'offen' and not archiviert) as ist_offen from cases)
+select json_build_object(
+  'stand', (select value from sync_state where key = 'letzter_abgleich'),
+  'partner', (select coalesce(json_agg(t order by t.gesamt desc), '[]') from (
+      select p.name, count(*) gesamt, count(*) filter (where c.ist_offen) offen,
+             count(*) filter (where c.status = 'erledigt') erledigt, count(*) filter (where c.status = 'geschlossen') geschlossen,
+             count(*) filter (where c.angelegt >= now() - interval '30 days') neu30
+      from c join partners p on p.id = c.partner_id group by p.name) t),
+  'monate', (select coalesce(json_agg(t order by t.m), '[]') from (
+      select to_char(date_trunc('month', angelegt), 'YYYY-MM') m, count(*) neu, count(*) filter (where status <> 'offen') abgeschlossen
+      from c where angelegt >= date_trunc('month', now()) - interval '11 months' group by 1) t),
+  'region', (select coalesce(json_agg(t order by t.r), '[]') from (
+      select left(plz, 1) r, count(*) n from customers where plz ~ '^\d{5}$' group by 1) t),
+  'status', json_build_object('offen', (select count(*) from c where ist_offen),
+      'erledigt', (select count(*) from c where status = 'erledigt'), 'geschlossen', (select count(*) from c where status = 'geschlossen')),
+  'alter', (select json_build_object(
+      'w2', count(*) filter (where angelegt > now() - interval '14 days'),
+      'w6', count(*) filter (where angelegt <= now() - interval '14 days' and angelegt > now() - interval '42 days'),
+      'w13', count(*) filter (where angelegt <= now() - interval '42 days' and angelegt > now() - interval '91 days'),
+      'alt', count(*) filter (where angelegt <= now() - interval '91 days')) from c where ist_offen),
+  'ueberfaellig', (select count(*) from c where ist_offen and faellig < now() and not coalesce(faellig_erledigt, false)),
+  'ohne_bewegung', (select count(*) from c where ist_offen and letzte_aktivitaet < now() - interval '7 days'),
+  'listen', (select coalesce(json_agg(t), '[]') from (
+      select liste, count(*) n from c where ist_offen group by 1 order by 2 desc limit 8) t),
+  'kunden', (select count(*) from customers),
+  'verteilung', (select json_build_object('f1', count(*) filter (where n = 1), 'f2', count(*) filter (where n = 2),
+      'f3', count(*) filter (where n = 3), 'f4', count(*) filter (where n >= 4)) from (
+      select customer_id, count(*) n from cases where customer_id is not null group by 1) x),
+  'dauer_tage', (select round(avg(extract(epoch from (letzte_aktivitaet - angelegt)) / 86400)::numeric, 1)
+      from c where status = 'erledigt' and angelegt > now() - interval '180 days'),
+  'ohne_konto', (select count(*) from c where customer_id is null),
+  'ohne_konto_offen', (select count(*) from c where customer_id is null and ist_offen)
+);
+$$;
+revoke execute on function public.crm_stats() from public, anon;
+grant execute on function public.crm_stats() to authenticated, service_role;

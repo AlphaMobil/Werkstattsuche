@@ -138,12 +138,13 @@
     needLogin('crm-customers', 'Kundenkonten', 'CRM').then(function (ok) {
       if (!ok) return;
       shell('crm-customers', 'Kundenkonten', 'CRM',
-        '<div class="crm-toolbar"><input type="search" class="crm-input" id="crm-q" placeholder="Name, PLZ, Ort, Telefon, E-Mail oder FIN" value="' + esc(state.q) + '">' +
+        '<div id="crm-stats"></div><div class="crm-toolbar"><input type="search" class="crm-input" id="crm-q" placeholder="Name, PLZ, Ort, Telefon, E-Mail oder FIN" value="' + esc(state.q) + '">' +
         '<div class="crm-tabs" id="crm-tabs"></div></div>' +
         '<div class="crm-layout"><div class="dash-panel"><div class="crm-list" id="crm-list"><div class="dash-empty">Wird geladen …</div></div></div>' +
-        '<div class="dash-panel" id="crm-detail"><div class="dash-empty">Kunde links auswählen.</div></div></div>');
+        '<div id="crm-detail"><div class="dash-panel"><div class="dash-empty">Kunde links auswählen.</div></div></div></div>');
       var t; $('crm-q').addEventListener('input', function (e) { clearTimeout(t); t = setTimeout(function () { state.q = e.target.value.trim(); loadList(); }, 250); });
       loadMeta().then(function () { userLine('crm-customers'); tabs(); loadList(); if (state.sel) showCustomer(state.sel); });
+      loadStats().then(function (S) { var el = $('crm-stats'); if (el) { el.innerHTML = crmStatsHTML(S); el.querySelector('details').addEventListener('toggle', drawFigs); } }).catch(function () {});
     });
   }
   function tabs() {
@@ -187,36 +188,133 @@
     });
   }
 
+  var STEPS = ['Neu', 'Terminiert', 'In Bearbeitung', 'Warten', 'Erledigt'];
+  function stepOf(c) {
+    if (c.status !== 'offen') return 4;
+    var l = String(c.liste || '').toLowerCase();
+    if (/warte|ersatzteil|rückmeld|ruckmeld|schwebend/.test(l)) return 3;
+    if (/termin|tour|runde|\bkw\s?\d|\d{1,2}\.\d{1,2}/.test(l)) return 1;
+    if (/neu|eingang|anfrage/.test(l)) return 0;
+    return 2;
+  }
+  var tage = function (a, b) { return Math.max(0, Math.round(((b ? new Date(b) : new Date()) - new Date(a)) / 864e5)); };
+  var initialen = function (n) { return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase(); };
+  var nummer = function (v) { var m = String(v || '').replace(/\./g, '').match(/\d+/); return m ? +m[0] : null; };
+
   function showCustomer(id) {
     state.sel = id;
     document.querySelectorAll('#crm-list .crm-item').forEach(function (b) { b.classList.toggle('on', b.dataset.cust === id); });
     var box = $('crm-detail'); if (!box) return;
-    box.innerHTML = '<div class="dash-empty">Wird geladen …</div>';
+    box.innerHTML = '<div class="dash-panel"><div class="dash-empty">Wird geladen …</div></div>';
     Promise.all([
       sb.from('customers').select('*').eq('id', id).single(),
       sb.from('vehicles').select('*').eq('customer_id', id).order('aktualisiert', { ascending: false }),
-      sb.from('cases').select('id,titel,liste,status,archiviert,angelegt,letzte_aktivitaet,faellig,url,partner_id,zuordnung,case_work(id,art,text,erledigt,datum)').eq('customer_id', id).order('angelegt', { ascending: false })
+      sb.from('cases').select('id,titel,liste,status,archiviert,angelegt,letzte_aktivitaet,faellig,url,partner_id,zuordnung,felder,case_work(id,art,text,erledigt,datum)').eq('customer_id', id).order('angelegt', { ascending: false })
     ]).then(function (r) {
-      if (r[0].error) { box.innerHTML = '<div class="dash-error">' + esc(r[0].error.message) + '</div>'; return; }
-      var k = r[0].data, vs = r[1].data || [], cs = r[2].data || [];
+      if (r[0].error) { box.innerHTML = '<div class="dash-panel"><div class="dash-error">' + esc(r[0].error.message) + '</div></div>'; return; }
+      var k = r[0].data, vs = fahrzeuge(r[1].data || []), cs = r[2].data || [];
       state.cust = k;
-      var offen = cs.filter(function (c) { return c.status === 'offen' && !c.archiviert; }).length;
-      box.innerHTML = '<div class="crm-acc-head"><div><h2>' + esc(k.name || k.firma || 'Ohne Namen') + '</h2>' +
-        '<span class="crm-badge">Kd-Nr. ' + k.kunden_nr + '</span> <span class="crm-badge">seit ' + fmtD(cs.length ? cs[cs.length - 1].angelegt : k.erstellt) + '</span>' +
-        (k.partner_id ? ' <span class="crm-badge blue">' + esc(pName(k.partner_id)) + '</span>' : '') + (k.manuell ? ' <span class="crm-badge">von Hand gepflegt</span>' : '') + '</div>' +
-        '<button type="button" class="crm-btn2" id="crm-edit">Bearbeiten</button></div>' +
-        '<div class="crm-facts">' +
-        fact('Adresse', [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')) + fact('Telefon', k.telefon) + fact('E-Mail', k.email) +
-        (k.firma && k.name ? fact('Firma', k.firma) : '') + fact('Fälle', cs.length + ', davon ' + offen + ' offen') + '</div>' +
-        (k.notiz ? '<div class="crm-note">' + esc(k.notiz) + '</div>' : '') +
-        '<div class="crm-sub">Fahrzeuge</div>' + (vs.map(function (v) {
-          return '<div class="crm-vehicle"><b>' + esc(v.modell || 'Fahrzeug') + '</b>' + (v.fin ? '<span class="crm-badge">FIN ' + esc(v.fin) + '</span>' : '') +
-            (v.km ? '<span class="crm-badge">' + esc(v.km) + ' km</span>' : '') + (v.inspektion ? '<span class="crm-badge amber">Inspektion ' + esc(v.inspektion) + '</span>' : '') + (v.kaufdatum ? '<span class="crm-badge">gekauft ' + esc(v.kaufdatum) + '</span>' : '') + '</div>';
-        }).join('') || '<div class="dash-empty" style="text-align:left">Keins erfasst.</div>') +
-        '<div class="crm-sub">Fälle und durchgeführte Arbeiten</div><div class="crm-tl">' + cs.map(caseCard).join('') + '</div>';
-      $('crm-edit').onclick = function () { editCustomer(k); };
-      box.querySelectorAll('[data-case]').forEach(function (b) { b.addEventListener('click', function (e) { if (e.target.closest('a')) return; openCase(b.dataset.case); }); });
+      var name = k.name || k.firma || 'Ohne Namen';
+      var offene = cs.filter(function (c) { return c.status === 'offen' && !c.archiviert; });
+      var akt = offene[0] || cs[0] || null;
+      var seit = cs.length ? cs[cs.length - 1].angelegt : k.erstellt;
+      var koms = [], checks = 0;
+      cs.forEach(function (c) { (c.case_work || []).forEach(function (w) { if (w.art === 'kommentar') koms.push(w); else if (w.erledigt) checks++; }); });
+      var erl = cs.filter(function (c) { return c.status === 'erledigt' && c.letzte_aktivitaet; });
+      var dauer = erl.length ? Math.round(erl.reduce(function (a, c) { return a + tage(c.angelegt, c.letzte_aktivitaet); }, 0) / erl.length) : null;
+      var letzte = cs.reduce(function (a, c) { return c.letzte_aktivitaet && c.letzte_aktivitaet > a ? c.letzte_aktivitaet : a; }, '');
+      var partner = k.partner_id ? pName(k.partner_id) : (akt ? pName(akt.partner_id) : '');
+      var v0 = vs[0];
+      var tags = [cs.length > 1 ? 'Stammkunde' : 'Neukunde'];
+      if (partner) tags.push(kurz(partner));
+      if (offene.length) tags.push(offene.length + ' offen');
+      if (k.manuell) tags.push('von Hand gepflegt');
+      var adr = [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      var tel = String(k.telefon || '').replace(/[^\d+]/g, '');
+      var step = akt ? stepOf(akt) : -1;
+
+      // Fälle pro Quartal (letzte 12 Quartale)
+      var now = new Date(), qs = [];
+      for (var i = 11; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth() - i * 3, 1), qn = Math.floor(d.getMonth() / 3); qs.push(['Q' + (qn + 1) + ' ' + String(d.getFullYear()).slice(2), 0, d.getFullYear() * 4 + qn]); }
+      cs.forEach(function (c) { var d = new Date(c.angelegt), key = d.getFullYear() * 4 + Math.floor(d.getMonth() / 3); qs.forEach(function (q) { if (q[2] === key) q[1]++; }); });
+      // Kilometerstand je Fall (aus den Kartenfeldern)
+      var km = cs.slice().reverse().map(function (c) { return [new Date(c.angelegt), nummer((c.felder || {}).km)]; }).filter(function (x) { return x[1] != null && x[1] < 500000; });
+
+      box.innerHTML =
+        '<div class="ak-top"><div><h2 class="ak-name">' + esc(name) + ' <small>Kunde ' + esc(k.kunden_nr) + '</small></h2>' +
+        '<div class="ak-tags">' + tags.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div></div>' +
+        '<div class="ak-acts"><button type="button" class="crm-btn2" id="crm-edit">Bearbeiten</button>' +
+        (akt && akt.url ? '<a class="ak-btn" href="' + esc(akt.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') + '</div></div>' +
+        (akt ? '<div class="ak-stage" title="Status von: ' + esc(akt.titel) + '">' + STEPS.map(function (s, i) {
+          return '<div class="' + (i < step ? 'done' : i === step ? 'now' : '') + '">' + s + (i === step && akt.liste && step < 4 ? '<small>' + esc(akt.liste) + '</small>' : '') + '</div>'; }).join('') + '</div>' : '') +
+        '<div class="ak-cols"><aside>' +
+          '<div class="ak-card"><div class="ak-prof"><div class="ak-av">' + esc(initialen(name)) + '</div><div><b>' + esc(name) + '</b><span>Kunde seit ' + fmtD(seit) + '</span></div></div>' +
+          '<div class="ak-ic">' + (tel ? '<a href="tel:' + esc(tel) + '">Anrufen</a>' : '<span>Anrufen</span>') + (k.email ? '<a href="mailto:' + esc(k.email) + '">E-Mail</a>' : '<span>E-Mail</span>') +
+          (adr ? '<a href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(adr) + '" target="_blank" rel="noopener">Route</a>' : '<span>Route</span>') + '</div>' +
+          '<dl>' + dl('Adresse', adr) + dl('Telefon', k.telefon) + dl('E-Mail', k.email) + (k.firma && k.name ? dl('Firma', k.firma) : '') + dl('Servicepartner', partner) + '</dl></div>' +
+          '<div class="ak-card"><h3>' + (vs.length > 1 ? 'Fahrzeuge (' + vs.length + ')' : 'Fahrzeug') + '</h3>' + (vs.length ? vs.map(function (v, i) {
+            return (i === 2 ? '<details class="ak-more"><summary>' + (vs.length - 2) + ' weitere</summary>' : '') + '<div class="ak-veh"><b>' + esc(v.modell || 'Fahrzeug') + '</b>' + (v.fin ? '<span class="fin">' + esc(v.fin) + '</span>' : '') + '</div><dl>' +
+              dl('Kilometerstand', v.km ? v.km + (/km/i.test(v.km) ? '' : ' km') : '') + dl('Inspektion', v.inspektion) + dl('Kaufdatum', v.kaufdatum) + '</dl>'; }).join('') + (vs.length > 2 ? '</details>' : '') : '<p class="am-sub">Keins erfasst.</p>') + '</div>' +
+        '</aside><section class="ak-card ak-main">' +
+          '<div class="ak-tabs" role="tablist"><button type="button" data-t="ueb" class="on">Übersicht</button><button type="button" data-t="faelle">Fälle (' + cs.length + ')</button><button type="button" data-t="notiz">Notizen</button></div>' +
+          '<div data-p="ueb">' +
+            '<div class="ak-kpis"><div style="background:' + COL.navy + '"><span>Fälle gesamt</span><b>' + cs.length + '</b></div>' +
+            '<div style="background:' + COL.blue + '"><span>Tage im aktuellen Status</span><b>' + (offene[0] && offene[0].letzte_aktivitaet ? tage(offene[0].letzte_aktivitaet) : '–') + '</b></div>' +
+            '<div style="background:' + COL.org + '"><span>Kommentare</span><b>' + koms.length + '</b></div>' +
+            '<div style="background:' + COL.teal + '"><span>Ø Durchlaufzeit</span><b>' + (dauer != null ? dauer + ' T' : '–') + '</b></div></div>' +
+            (akt ? '<div class="ak-facts">' + fct(offene.length ? 'Offener Fall' : 'Letzter Fall', esc(akt.titel)) + fct('Trello-Liste', esc(akt.liste || '')) +
+              fct('Trello-Board', esc(pName(akt.partner_id))) + fct('Angelegt', fmtD(akt.angelegt)) + '</div>' : '') +
+            '<div class="ak-sec"><div><h3><i style="background:' + COL.org + '"></i>Verlauf</h3><div class="ak-mini">' +
+              fct('Fälle offen', String(offene.length)) + fct('Letzte Aktivität', fmtD(letzte) || '–') + fct('Kommentare', String(koms.length)) + fct('Erledigte Punkte', String(checks)) + '</div></div>' +
+              '<div><div class="am-sub">Fälle pro Quartal</div>' + fig('ak-f-q', function (s) { quarters(s, qs); }, 130) + '</div></div>' +
+            (km.length >= 2 ? '<div class="ak-sec"><div><h3><i style="background:' + COL.teal + '"></i>Wartung</h3><div class="ak-mini">' +
+              fct('Kilometerstand', nf(km[km.length - 1][1]) + ' km') + fct('km pro Jahr', '≈ ' + nf(Math.round((km[km.length - 1][1] - km[0][1]) / Math.max(0.25, (km[km.length - 1][0] - km[0][0]) / 315576e5)))) + '</div></div>' +
+              '<div><div class="am-sub">Kilometerstand bei jedem Fall</div>' + fig('ak-f-km', function (s) { kmLine(s, km); }, 170) + '</div></div>' : '') +
+            '<h3 style="margin-top:16px"><i style="background:' + COL.blue + '"></i>Fälle</h3>' +
+            '<div class="ak-tw"><table class="ak-table"><thead><tr><th>Angelegt</th><th>Fall</th><th class="ak-hs">Partner</th><th>Status</th><th class="r">Trello</th></tr></thead><tbody>' +
+            cs.map(function (c) { return '<tr data-case="' + esc(c.id) + '"><td>' + fmtD(c.angelegt) + '</td><td><button type="button" class="ak-lnk" data-case="' + esc(c.id) + '">' + esc(c.titel) + '</button></td><td class="ak-hs">' + esc(kurz(pName(c.partner_id))) + '</td><td>' + stBadge(c) + '</td><td class="r">' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">Öffnen ↗</a>' : '') + '</td></tr>'; }).join('') +
+            '</tbody></table></div></div>' +
+          '<div data-p="faelle" hidden><div class="crm-tl">' + cs.map(caseCard).join('') + '</div></div>' +
+          '<div data-p="notiz" hidden>' + (k.notiz ? '<div class="crm-note">' + esc(k.notiz) + '</div>' : '<p class="am-sub">Noch keine Notiz.</p>') + '<button type="button" class="crm-btn2" id="crm-edit2">Notiz bearbeiten</button></div>' +
+        '</section></div>';
+      $('crm-edit').onclick = $('crm-edit2').onclick = function () { editCustomer(k); };
+      box.querySelector('.ak-tabs').onclick = function (e) {
+        var b = e.target.closest('[data-t]'); if (!b) return;
+        box.querySelectorAll('.ak-tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+        box.querySelectorAll('[data-p]').forEach(function (p) { p.hidden = p.dataset.p !== b.dataset.t; });
+        drawFigs();
+      };
+      if (window.innerWidth < 860 && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      box.querySelectorAll('.ak-lnk[data-case], .crm-case[data-case]').forEach(function (b) { b.addEventListener('click', function (e) { if (e.target.closest('a')) return; openCase(b.dataset.case); }); });
+      drawFigs();
     });
+  }
+  // Fahrzeuge zusammenfassen: gleiche FIN (Tippfehler O/0, I/1) nur einmal, Platzhalter wie „XXX“ nur ohne echte FIN zeigen
+  function fahrzeuge(vs) {
+    var norm = function (f) { return String(f || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/I/g, '1').replace(/Q/g, '0'); };
+    var echt = function (f) { var n = norm(f); return n.length >= 11 && /\d/.test(n) && /[A-Z]/.test(n); };
+    var seen = {}, out = [];
+    vs.forEach(function (v) { var key = echt(v.fin) ? norm(v.fin) : 'm:' + String(v.modell || '').toLowerCase(); if (seen[key]) return; seen[key] = 1; out.push(v); });
+    var mitFin = out.filter(function (v) { return echt(v.fin); });
+    return mitFin.length ? mitFin : out.slice(0, 1);
+  }
+  function dl(l, v) { return v ? '<div><dt>' + l + '</dt><dd>' + esc(v) + '</dd></div>' : ''; }
+  function fct(l, html) { return '<div><div class="am-sub" style="margin:0">' + l + '</div><b>' + (html || '–') + '</b></div>'; }
+  function quarters(s, qs) {
+    var W = s.clientWidth, H = s.clientHeight, b = 18, cw = W / qs.length, bw = Math.min(18, cw * 0.55), mx = Math.max(1, Math.max.apply(null, qs.map(function (q) { return q[1]; })));
+    var o = '<line x1="0" x2="' + W + '" y1="' + (H - b) + '" y2="' + (H - b) + '" stroke="' + COL.line + '"/>';
+    qs.forEach(function (q, i) { var h = q[1] ? (H - b - 14) * q[1] / mx : 3; o += '<rect x="' + (cw * i + (cw - bw) / 2) + '" y="' + (H - b - h) + '" width="' + bw + '" height="' + h + '" rx="3" fill="' + (q[1] ? COL.org : COL.line) + '"><title>' + q[0] + ': ' + q[1] + '</title></rect>'; if (i % 4 === 0) o += svgT(cw * i + cw / 2, H - 3, q[0], 'text-anchor="middle"'); });
+    s.innerHTML = o;
+  }
+  function kmLine(s, km) {
+    var W = s.clientWidth, H = s.clientHeight, l = 44, b = 20, t = 10, mx = Math.max(1, km[km.length - 1][1], Math.max.apply(null, km.map(function (x) { return x[1]; })));
+    var step = Math.pow(10, Math.floor(Math.log10(mx))) / 2; mx = Math.ceil(mx / step) * step;
+    var x = function (i) { return l + (W - l - 12) * (km.length > 1 ? i / (km.length - 1) : 0.5); }, y = function (v) { return t + (H - b - t) * (1 - v / mx); }, o = '';
+    [0, mx / 2, mx].forEach(function (g) { o += '<line x1="' + l + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="' + COL.line + '"/>' + svgT(l - 6, y(g) + 4, nf(g), 'text-anchor="end"'); });
+    var pts = km.map(function (d, i) { return x(i) + ',' + y(d[1]); }).join(' ');
+    o += '<polygon points="' + l + ',' + y(0) + ' ' + pts + ' ' + x(km.length - 1) + ',' + y(0) + '" fill="' + COL.blue + '" opacity=".12"/><polyline points="' + pts + '" fill="none" stroke="' + COL.blue + '" stroke-width="2.5"/>';
+    km.forEach(function (d, i) { var lab = ('0' + (d[0].getMonth() + 1)).slice(-2) + '/' + String(d[0].getFullYear()).slice(2); o += '<circle cx="' + x(i) + '" cy="' + y(d[1]) + '" r="4" fill="#fff" stroke="' + COL.blue + '" stroke-width="2"><title>' + lab + ': ' + nf(d[1]) + ' km</title></circle>'; if (km.length <= 8 || i % 2 === 0) o += svgT(x(i), H - 4, lab, 'text-anchor="middle"'); });
+    s.innerHTML = o;
   }
   function fact(l, v) { return v ? '<div><label>' + l + '</label>' + esc(v) + '</div>' : ''; }
   function caseCard(c) {
@@ -388,9 +486,121 @@
     if (el.classList && el.classList.contains('crm-case')) openCase(el.dataset.case);
   });
 
+  /* ------------------------------------------------------------- Auswertung */
+  // Diagramme als SVG, gezeichnet in der echten Größe ihres Kastens (ResizeObserver).
+  var COL = { navy: '#00223E', blue: '#004177', teal: '#0f6b5c', teal2: '#34b89c', teal3: '#a9dccf', org: '#e0782a', red: '#D14343', grey: '#98A2B3', line: '#E2E5EA', track: '#EEF0F3', mut: '#667085', ink: '#1B2028' };
+  var nf = function (n) { return Number(n || 0).toLocaleString('de-DE'); };
+  var MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+  var svgT = function (x, y, t, o) { return '<text x="' + x + '" y="' + y + '" fill="' + COL.mut + '" font-size="11.5" font-family="Inter,sans-serif" ' + (o || '') + '>' + esc(t) + '</text>'; };
+  var figs = [], figRO = null;
+  function fig(id, draw, h) { figs.push({ id: id, draw: draw }); return '<div class="am-fig" style="min-height:' + (h || 220) + 'px"><svg id="' + id + '"></svg></div>'; }
+  function drawFigs() {
+    if (!figRO && window.ResizeObserver) figRO = new ResizeObserver(function (es) { es.forEach(function (e) { var s = e.target.querySelector('svg'); var f = s && figs.find(function (x) { return x.id === s.id; }); if (f && s.clientWidth) f.draw(s); }); });
+    figs.forEach(function (f) { var s = $(f.id); if (!s) return; if (figRO) figRO.observe(s.parentNode); if (s.clientWidth) f.draw(s); });
+    figs = figs.filter(function (f) { return $(f.id); });
+  }
+  function columns(s, data, colors) { // data: [[label, v1, v2?], …]
+    var W = s.clientWidth, H = s.clientHeight, l = 36, b = 22, t = 8, n = data[0].length - 1;
+    var mx = Math.max(1, Math.max.apply(null, data.map(function (d) { return Math.max.apply(null, d.slice(1)); })));
+    var step = Math.pow(10, Math.floor(Math.log10(mx))) / 2; mx = Math.ceil(mx / step) * step || 1;
+    var cw = (W - l) / data.length, bw = Math.min(n > 1 ? 40 : 34, cw * 0.62), y = function (v) { return t + (H - b - t) * (1 - v / mx); }, o = '';
+    for (var g = 0; g <= 4; g++) { var v = mx * g / 4; o += '<line x1="' + l + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + COL.line + '"/>' + svgT(l - 6, y(v) + 4, nf(Math.round(v)), 'text-anchor="end"'); }
+    data.forEach(function (d, i) {
+      var x = l + cw * i + (cw - bw) / 2, w = bw / n;
+      for (var j = 0; j < n; j++) o += '<rect x="' + (x + j * w) + '" y="' + y(d[j + 1]) + '" width="' + Math.max(1, w - 1) + '" height="' + Math.max(0, H - b - y(d[j + 1])) + '" rx="3" fill="' + colors[j] + '"><title>' + esc(d[0]) + ': ' + nf(d[j + 1]) + '</title></rect>';
+      if (W > 420 || i % 2 === 0) o += svgT(x + bw / 2, H - 6, d[0], 'text-anchor="middle"');
+    });
+    s.innerHTML = o;
+  }
+  function donut(s, data, colors, mid, sub) {
+    var W = s.clientWidth, H = s.clientHeight, r = Math.min(W, H) / 2 - 8, cx = W / 2, cy = H / 2, sum = data.reduce(function (a, d) { return a + d[1]; }, 0) || 1, a = -Math.PI / 2, o = '';
+    data.forEach(function (d, i) {
+      if (!d[1]) return; var e = a + d[1] / sum * Math.PI * 2 - 0.0001, lg = e - a > Math.PI ? 1 : 0;
+      o += '<path d="M' + (cx + r * Math.cos(a)) + ' ' + (cy + r * Math.sin(a)) + 'A' + r + ' ' + r + ' 0 ' + lg + ' 1 ' + (cx + r * Math.cos(e)) + ' ' + (cy + r * Math.sin(e)) + '" stroke="' + colors[i] + '" stroke-width="' + (r * 0.34) + '" fill="none"><title>' + esc(d[0]) + ': ' + nf(d[1]) + '</title></path>'; a = e + 0.0001;
+    });
+    s.innerHTML = o + '<text x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="600" font-size="' + Math.round(r * 0.4) + '" fill="' + COL.ink + '">' + esc(mid) + '</text>' + svgT(cx, cy + r * 0.36, sub, 'text-anchor="middle"');
+  }
+  function gauge(s, q, label) {
+    var W = s.clientWidth, H = s.clientHeight, r = Math.min(W / 2 - 10, H - 36, 125), cx = W / 2, cy = Math.min(H - 20, r + 40);
+    var arc = function (p0, p1, c) { var a0 = Math.PI * (1 + p0), a1 = Math.PI * (1 + p1); return '<path d="M' + (cx + r * Math.cos(a0)) + ' ' + (cy + r * Math.sin(a0)) + 'A' + r + ' ' + r + ' 0 0 1 ' + (cx + r * Math.cos(a1)) + ' ' + (cy + r * Math.sin(a1)) + '" stroke="' + c + '" stroke-width="' + r * 0.22 + '" fill="none"/>'; };
+    var na = Math.PI * (1 + q);
+    s.innerHTML = arc(0, 1, COL.track) + arc(0, q, COL.teal2) + '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + r * 0.8 * Math.cos(na)) + '" y2="' + (cy + r * 0.8 * Math.sin(na)) + '" stroke="' + COL.ink + '" stroke-width="3" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="5" fill="' + COL.ink + '"/>' +
+      '<text x="' + cx + '" y="' + (cy - r * 0.34) + '" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="600" font-size="' + Math.round(r * 0.28) + '" fill="' + COL.teal + '">' + (q * 100).toFixed(1).replace('.', ',') + ' %</text>' + svgT(cx, cy + 16, label, 'text-anchor="middle"');
+  }
+  function legend(items) { return '<div class="am-legend">' + items.map(function (x) { return '<span><i style="background:' + x[1] + '"></i>' + esc(x[0]) + (x[2] != null ? ' ' + nf(x[2]) : '') + '</span>'; }).join('') + '</div>'; }
+  function rowBars(rows, max, fill) {
+    return '<div class="am-rows">' + rows.map(function (r) {
+      return '<div class="am-row"><span title="' + esc(r[0]) + '">' + esc(r[0]) + '</span><div class="am-bar" style="width:' + (r[1] / max * 100) + '%">' + fill(r) + '</div><span class="n">' + nf(r[1]) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  var kurz = function (n) { return String(n || '').replace(/^(GW-)?Auftr(ä|ae)ge\s+/i, '').replace(/\s+\d{4,}$/, '') || n; };
+  function card(cls, title, sub, body) { return '<div class="am-card ' + (cls || '') + '"><h3>' + title + '</h3>' + (sub ? '<p class="am-sub">' + sub + '</p>' : '') + body + '</div>'; }
+  function kpi(cls, title, sub, val, foot) { return card('am-kpi ' + (cls || ''), title, sub, '<b>' + val + '</b>' + (foot ? '<p class="am-sub">' + foot + '</p>' : '')); }
+  function standText(S) { return S.stand ? 'Stand Trello-Abgleich ' + new Date(S.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' Uhr' : ''; }
+
+  function dashStatsHTML(S) {
+    var neu30 = S.partner.reduce(function (a, p) { return a + p.neu30; }, 0);
+    var mon = S.monate.map(function (m) { return [MON[+m.m.slice(5) - 1], m.neu, m.abgeschlossen]; });
+    var sn = S.monate.reduce(function (a, m) { return a + m.neu; }, 0), sa = S.monate.reduce(function (a, m) { return a + m.abgeschlossen; }, 0);
+    var A = S.alter, age = [['0–2 Wochen', A.w2], ['2–6 Wochen', A.w6], ['6–13 Wochen', A.w13], ['über 3 Monate', A.alt]], ageC = [COL.teal3, COL.teal2, COL.org, COL.red];
+    var pmax = Math.max.apply(null, S.partner.map(function (p) { return p.gesamt; })), lmax = S.listen.length ? S.listen[0].n : 1;
+    return '<div class="am-grid">' +
+      card('am-h2', 'Partner nach neuen Fällen', 'letzte 30 Tage, dazu offene Fälle', '<div class="am-top">' + S.partner.slice().sort(function (a, b) { return b.neu30 - a.neu30; }).map(function (p) {
+        return '<div><span>' + esc(kurz(p.name)) + '<small>' + nf(p.offen) + ' offen</small></span><em>' + nf(p.neu30) + '</em></div>'; }).join('') + '</div>') +
+      card('am-w2', 'Neue und abgeschlossene Fälle je Monat', 'nach Anlagedatum der Trello-Karte, letzte 12 Monate', fig('am-f-mon', function (s) { columns(s, mon, [COL.teal, COL.teal3]); }) + legend([['Neu', COL.teal], ['Davon abgeschlossen', COL.teal3]])) +
+      kpi('am-dark', 'Neue Fälle', 'letzte 30 Tage, alle Boards', nf(neu30), 'Ø ' + nf(Math.round(neu30 / 30 * 7)) + ' pro Woche') +
+      card('', 'Abschlussquote', 'abgeschlossen ÷ neu, letzte 12 Monate', fig('am-f-gauge', function (s) { gauge(s, sn ? sa / sn : 0, nf(sa) + ' von ' + nf(sn) + ' Fällen'); }, 170)) +
+      card('', 'Offene Fälle nach Alter', 'seit Anlage der Karte', fig('am-f-age', function (s) { donut(s, age, ageC, nf(S.status.offen), 'offen'); }, 180) + legend(age.map(function (x, i) { return [x[0], ageC[i], x[1]]; }))) +
+      kpi('', 'Überfällig', 'Fälligkeit überschritten', '<span style="color:' + COL.red + '">' + nf(S.ueberfaellig) + '</span>', nf(S.ohne_bewegung) + ' offene Karten seit 7+ Tagen ohne Bewegung') +
+      card('am-w2', 'Fälle je Partner', 'offen · erledigt · geschlossen', rowBars(S.partner.map(function (p) { return [kurz(p.name), p.gesamt, p]; }), pmax, function (r) {
+        var p = r[2]; return '<i style="width:' + p.offen / p.gesamt * 100 + '%;background:' + COL.org + '"></i><i style="width:' + p.erledigt / p.gesamt * 100 + '%;background:' + COL.teal + '"></i><i style="width:' + p.geschlossen / p.gesamt * 100 + '%;background:' + COL.grey + '"></i>'; }) +
+        legend([['Offen', COL.org], ['Erledigt', COL.teal], ['Geschlossen', COL.grey]])) +
+      card('am-w2', 'Wo hängen die offenen Fälle?', 'Trello-Listen mit den meisten offenen Karten', rowBars(S.listen.map(function (l) { return [l.liste, l.n]; }), lmax, function () { return '<i style="width:100%;background:' + COL.blue + '"></i>'; })) +
+      '</div><p class="am-note">' + standText(S) + '. Offen = nicht erledigte, nicht archivierte Karte. Geschlossen = Karte in einer Abbruch- oder Storno-Liste.</p>';
+  }
+  function crmStatsHTML(S) {
+    var stamm = S.verteilung.f2 + S.verteilung.f3 + S.verteilung.f4;
+    var reg = S.region.map(function (r) { return [r.r + 'xxxx', r.n]; });
+    var ver = [['1 Fall', S.verteilung.f1], ['2 Fälle', S.verteilung.f2], ['3 Fälle', S.verteilung.f3], ['4 und mehr', S.verteilung.f4]], verC = [COL.teal3, COL.teal2, COL.teal, COL.navy];
+    var st = [['Erledigt', S.status.erledigt], ['Geschlossen', S.status.geschlossen], ['Offen', S.status.offen]], stC = [COL.teal, COL.grey, COL.org];
+    var total = st.reduce(function (a, x) { return a + x[1]; }, 0);
+    return '<div class="am-grid">' +
+      kpi('', 'Kundenkonten', 'aus allen Trello-Karten', nf(S.kunden)) +
+      kpi('am-dark', 'Stammkunden', 'Kunden mit 2 oder mehr Fällen', nf(stamm), (stamm / (S.kunden || 1) * 100).toFixed(1).replace('.', ',') + ' % aller Kunden') +
+      kpi('', 'Ø Durchlaufzeit', 'Anlage bis letzte Aktivität, erledigte Fälle der letzten 6 Monate', String(S.dauer_tage || 0).replace('.', ',') + ' Tage') +
+      kpi('', 'Karten ohne Kundenkonto', 'zum Zuordnen', '<span style="color:' + COL.red + '">' + nf(S.ohne_konto) + '</span>', 'davon ' + nf(S.ohne_konto_offen) + ' noch offen') +
+      '</div><details class="am-more"><summary>Diagramme anzeigen</summary><div class="am-grid" style="margin-top:12px">' +
+      card('am-w2', 'Kunden nach PLZ-Region', 'erste Ziffer der Postleitzahl', fig('am-f-reg', function (s) { columns(s, reg, [COL.blue]); })) +
+      card('', 'Fälle pro Kunde', 'wie oft kommt ein Kunde wieder?', fig('am-f-ver', function (s) { donut(s, ver, verC, nf(S.kunden), 'Kunden'); }, 180) + legend(ver.map(function (x, i) { return [x[0], verC[i], x[1]]; }))) +
+      card('', 'Status aller Fälle', standText(S), fig('am-f-st', function (s) { donut(s, st, stC, nf(total), 'Fälle'); }, 180) + legend(st.map(function (x, i) { return [x[0], stC[i], x[1]]; }))) +
+      '</div></details>';
+  }
+  var statsCache = null;
+  function loadStats(force) {
+    if (statsCache && !force && Date.now() - statsCache.t < 5 * 60 * 1000) return Promise.resolve(statsCache.d);
+    return sb.rpc('crm_stats').then(function (r) { if (r.error) throw r.error; statsCache = { t: Date.now(), d: r.data }; return r.data; });
+  }
+  function renderDashStats(elId) {
+    var el = $(elId), c = client(); if (!el) return;
+    if (!c) { el.innerHTML = ''; return; }
+    c.auth.getSession().then(function (r) {
+      if (!r.data || !r.data.session) {
+        el.innerHTML = '<div class="dash-panel"><div class="dash-panel-title">Auswertung</div><p class="dash-hint">Die Auswertung kommt aus dem CRM. <button type="button" class="dash-link-btn" id="' + elId + '-login">Im CRM anmelden</button>, dann erscheinen hier die Kennzahlen.</p></div>';
+        $(elId + '-login').onclick = function () { if (window.switchToCrmView) window.switchToCrmView('customers'); };
+        return;
+      }
+      el.innerHTML = '<div class="dash-panel"><div class="dash-empty">Auswertung wird geladen …</div></div>';
+      loadStats().then(function (S) {
+        el.innerHTML = '<div class="am-head"><div class="dash-panel-title" style="margin:0">Auswertung</div><span class="dash-meta">alle Fälle aus dem CRM</span></div>' + dashStatsHTML(S);
+        drawFigs();
+      }).catch(function (e) { el.innerHTML = '<div class="dash-panel"><div class="dash-error">Auswertung nicht verfügbar: ' + esc(e.message || e) + '</div></div>'; });
+    });
+  }
+
   /* Öffentliche Schnittstelle für index.html */
   window.AMCRM = {
     show: function (which) { if (which === 'kanban') renderKanban(); else renderCustomers(); },
+    renderStats: renderDashStats,
     // Aus dem Dashboard: Kundenkonto zu einer Trello-Karte öffnen
     openByCard: function (cardId) {
       if (!client()) return;
