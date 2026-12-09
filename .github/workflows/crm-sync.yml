@@ -1,0 +1,32 @@
+name: CRM-Abgleich Trello → Supabase
+
+on:
+  workflow_dispatch:        # "Jetzt abgleichen" im Dashboard bzw. hier per Hand
+  schedule:
+    - cron: '41 * * * *'    # stündlich, jeweils um :41 (UTC)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crm-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Trello-Karten in Kundenkonten übernehmen
+        env:
+          TRELLO_KEY: ${{ secrets.TRELLO_KEY }}
+          TRELLO_TOKEN: ${{ secrets.TRELLO_TOKEN }}
+          FU_PARTNER: ${{ secrets.FU_PARTNER }}
+          CRM_BOARDS: ${{ vars.CRM_BOARDS }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 tools/crm/sync.py
