@@ -2171,6 +2171,9 @@
           </div>
         </div>
 
+        <!-- Auswertung aus dem CRM (crm/crm.js, Supabase-Funktion crm_stats) -->
+        <div id="am-dash-stats"></div>
+
         <div class="dash-panel" id="dash-todo-panel">
           <div class="dash-panel-title">
             <span>To-dos <span id="dash-todo-count" class="dash-meta"></span></span>
@@ -5673,6 +5676,7 @@
     if (getTodoUrl() && !myName()) getDispatchUserName();
     loadTodos();
     loadNoReaction();
+    if (window.AMCRM && window.AMCRM.renderStats) window.AMCRM.renderStats('am-dash-stats');
     updateNavActive();
   }
 
