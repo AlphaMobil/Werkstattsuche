@@ -51,7 +51,9 @@ def trello(pfad, **params):
 class DB:
     def __init__(self, url, key):
         self.base = url.rstrip('/') + '/rest/v1'
-        self.h = {'apikey': key, 'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'}
+        self.h = {'apikey': key, 'Content-Type': 'application/json'}
+        if key.startswith('eyJ'):  # alter service_role-JWT; neue sb_secret_-Schlüssel nur im apikey-Header
+            self.h['Authorization'] = f'Bearer {key}'
 
     def select(self, tabelle, spalten='*', filter_=''):
         out, off = [], 0
