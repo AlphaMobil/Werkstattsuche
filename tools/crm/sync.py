@@ -27,6 +27,7 @@ TRELLO = 'https://api.trello.com/1'
 
 # ---------------------------------------------------------------- HTTP-Helfer
 def _http(req, versuche=4):
+    letzter = None
     for v in range(versuche):
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
@@ -34,11 +35,12 @@ def _http(req, versuche=4):
                 return json.loads(body) if body else None, r.headers
         except urllib.error.HTTPError as e:
             if e.code == 429 or e.code >= 500:
-                time.sleep(5 * (v + 1)); continue
+                letzter = f"HTTP {e.code}: {e.read()[:200]!r}"; time.sleep(5 * (v + 1)); continue
             raise RuntimeError(f'HTTP {e.code} bei {req.full_url.split("?")[0]}: {e.read()[:300]!r}') from None
-        except urllib.error.URLError:
+        except (urllib.error.URLError, OSError) as e:  # Verbindungsabbruch, Zeitüberschreitung
+            letzter = e
             time.sleep(5 * (v + 1))
-    raise RuntimeError(f'nicht erreichbar: {req.full_url.split("?")[0]}')
+    raise RuntimeError(f'nicht erreichbar: {req.full_url.split("?")[0]} ({letzter!r})')
 
 
 def trello(pfad, **params):
@@ -73,8 +75,8 @@ class DB:
 
     def upsert(self, tabelle, rows, konflikt, ignorieren=False):
         prefer = 'resolution=' + ('ignore' if ignorieren else 'merge') + '-duplicates,return=minimal'
-        for i in range(0, len(rows), 500):
-            teil = rows[i:i + 500]
+        for i in range(0, len(rows), 200):
+            teil = rows[i:i + 200]
             req = urllib.request.Request(f'{self.base}/{tabelle}?on_conflict={konflikt}', method='POST',
                                          data=json.dumps(teil, ensure_ascii=False).encode(),
                                          headers=dict(self.h, Prefer=prefer))
