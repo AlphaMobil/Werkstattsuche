@@ -1951,6 +1951,7 @@
   a.brand:hover img { opacity: 0.85; }
   a.brand:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 </style>
+<link rel="stylesheet" href="crm/crm.css">
 </head>
 <body>
 
@@ -2281,6 +2282,10 @@
       </div>
     </section>
 
+    <!-- CRM: Kundenkonten aus Trello-Karten und Kanban für interne Arbeiten (crm/crm.js, Daten in Supabase) -->
+    <section id="crm-customers" class="crm-view"></section>
+    <section id="crm-kanban" class="crm-view"></section>
+
     <!-- Einstellungsseite: Übersicht aller Verbindungen -->
     <section id="settings-page">
       <div class="dash-inner">
@@ -2346,6 +2351,8 @@
     <div class="nav-section-label">Einsatzleitzentrale</div>
     <button type="button" class="nav-item" data-nav="plz"><span class="nav-ico">🗺️</span><span><b>PLZ-Karte</b><small>Partner &amp; Werkst&auml;tten finden</small></span></button>
     <button type="button" class="nav-item" data-nav="dashboard"><span class="nav-ico">📊</span><span><b>Dashboard</b><small>Offene Karten, E-Mails, To-dos</small></span></button>
+    <button type="button" class="nav-item" data-nav="customers"><span class="nav-ico">👥</span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
+    <button type="button" class="nav-item" data-nav="kanban"><span class="nav-ico">🗂️</span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
     <button type="button" class="nav-item" data-nav="cases"><span class="nav-ico">📍</span><span><b>Fall&uuml;bersicht</b><small>Alle F&auml;lle auf der Karte</small></span></button>
     <button type="button" class="nav-item" data-nav="tour"><span class="nav-ico">🚐</span><span><b>Tourenplaner</b><small>Route f&uuml;r mehrere Adressen</small></span></button>
     <div class="nav-divider"></div>
@@ -2438,6 +2445,10 @@
 <!-- Microsoft-Anmeldung (für die Outlook-/Microsoft-365-Anbindung im Dashboard) -->
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- CRM: Supabase (Kundenkonten, Kanban) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="crm/config.js"></script>
+<script src="crm/crm.js"></script>
 <script>
   // Keine Kundendaten im Quelltext: Die Werkstattliste lädt das Team-Skript nach der Anmeldung.
   var werkstaettenDefault = [];
@@ -5671,8 +5682,21 @@
   var setResults = {}; // key -> { state: 'ok'|'warn'|'err'|'busy', msg }
   var settingsPanelHome = null;
 
+  // CRM-Ansichten (Kunden, Kanban) – Inhalt kommt aus crm/crm.js
+  function switchToCrmView(which) {
+    leaveSettingsView();
+    currentView = which;
+    document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour');
+    document.body.classList.add('view-' + which);
+    caseSearchPanel.style.display = 'none';
+    caseLegend.style.display = 'none';
+    if (window.AMCRM) window.AMCRM.show(which);
+    updateNavActive();
+  }
+  window.switchToCrmView = switchToCrmView;
+
   function leaveSettingsView() {
-    document.body.classList.remove('view-settings');
+    document.body.classList.remove('view-settings', 'view-customers', 'view-kanban');
     if (document.body.classList.contains('view-tour')) {
       document.body.classList.remove('view-tour');
       setTimeout(function() { if (map) map.invalidateSize(); }, 50);
@@ -5686,7 +5710,7 @@
 
   function switchToSettingsView() {
     currentView = 'settings';
-    document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour');
+    document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour', 'view-customers', 'view-kanban');
     document.body.classList.add('view-settings');
     caseSearchPanel.style.display = 'none';
     caseLegend.style.display = 'none';
@@ -6072,6 +6096,7 @@
       else if (target === 'dashboard') switchToDashboardView();
       else if (target === 'cases') switchToCasesView();
       else if (target === 'tour') switchToTourView();
+      else if (target === 'customers' || target === 'kanban') switchToCrmView(target);
       else if (target === 'settings') switchToSettingsView();
     });
   });
@@ -6405,7 +6430,7 @@
       var pColor = partnerColors[partner];
       return '<tr' + (isOverdue(c) ? ' class="dash-row-overdue"' : '') + '>' +
         '<td class="dash-td-name"><a href="' + escHtml(c.url) + '" target="_blank" rel="noopener">' + escHtml(c.name) + '</a>' + (labels ? '<div class="dash-labels">' + labels + '</div>' : '') + members +
-          '<div class="dash-todo-actions">' + todoBadgeHtml('card', c.id) + todoAddBtnHtml('card', c.id, c.name, c.url) + trelloCardBtnsHtml(c) + '</div></td>' +
+          '<div class="dash-todo-actions">' + todoBadgeHtml('card', c.id) + todoAddBtnHtml('card', c.id, c.name, c.url) + trelloCardBtnsHtml(c) + '<button type="button" class="dash-link-btn" data-crm-card="' + escHtml(c.id) + '">Kundenkonto</button></div></td>' +
         '<td data-l="Liste">' + escHtml(c.listName) + '</td>' +
         '<td class="dash-td-muted" data-l="Board">' + escHtml(c.boardName) + '</td>' +
         '<td data-l="Partner">' + (pColor ? '<span class="dash-pdot" style="background:' + pColor + '"></span>' : '') + escHtml(partner) + (c.plz ? '<div class="dash-td-muted">PLZ ' + c.plz + '</div>' : '') + '</td>' +
@@ -7441,11 +7466,24 @@
       setTimeout(function() { if (document.body.classList.contains('authed')) switchToDashboardView(); }, 0);
     }
   } catch (e) {}
+  // Nach dem Klick auf den Supabase-Anmeldelink direkt die Kundenkonten zeigen
+  if (window.AMCRM_PENDING) {
+    setTimeout(function() { if (document.body.classList.contains('authed')) switchToCrmView(window.AMCRM_PENDING); window.AMCRM_PENDING = null; }, 0);
+  }
 
   function onTrelloDataUpdated() {
     if (currentView === 'tour') fillTrelloTourLists();
     if (currentView === 'dashboard') renderDashboard();
   }
+
+  // Dashboard-Tabelle: "Kundenkonto" öffnet das CRM-Konto zur Trello-Karte
+  document.addEventListener('click', function(e) {
+    var b = e.target.closest && e.target.closest('[data-crm-card]');
+    if (!b || !window.AMCRM) return;
+    e.preventDefault();
+    switchToCrmView('customers');
+    window.AMCRM.openByCard(b.getAttribute('data-crm-card'));
+  });
 
   if (dashboardBtn) {
     dashboardBtn.addEventListener('click', function() {

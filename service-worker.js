@@ -13,7 +13,7 @@
  * merkt von alldem nichts.
  */
 
-var CACHE_NAME = 'alpha-mobil-shell-v3';
+var CACHE_NAME = 'alpha-mobil-shell-v4';
 var APP_SHELL = [
   './index.html',
   './plz-coords.json',
@@ -56,6 +56,9 @@ self.addEventListener('fetch', function (event) {
   // Das Händler-Cockpit ist eine eigene App mit eigenem Manifest und wird
   // ebenfalls neu veröffentlicht – nie aus dem Cache der Einsatzleitzentrale bedienen.
   if (url.pathname.indexOf('/haendler-cockpit/') !== -1) return;
+
+  // CRM-Dateien (Kundenkonten, Kanban) immer frisch laden.
+  if (url.pathname.indexOf('/crm/') !== -1) return;
 
   event.respondWith(
     caches.match(req).then(function (cached) {
