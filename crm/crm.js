@@ -18,10 +18,25 @@
     if (sb) return sb;
     if (!CFG.url || !CFG.anonKey || !window.supabase) return null;
     sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
-    sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') rerender(); });
+    sb.auth.onAuthStateChange(function (ev) {
+      if (ev === 'PASSWORD_RECOVERY') return setTimeout(newPassword, 300);
+      if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') rerender();
+    });
     return sb;
   }
   var current = null;
+  // Nach dem Link „Passwort vergessen“: neues Passwort festlegen
+  function newPassword() {
+    var d = dialog('Neues Passwort festlegen', '<form class="crm-form" id="crm-npw"><label class="wide">Neues Passwort (mindestens 8 Zeichen)<input class="crm-input" type="password" minlength="8" required autocomplete="new-password" name="pw"></label>' +
+      '<div class="crm-acts wide"><button class="dash-btn" type="submit">Speichern</button></div></form>');
+    $('crm-npw').addEventListener('submit', function (e) {
+      e.preventDefault();
+      sb.auth.updateUser({ password: e.target.pw.value }).then(function (r) {
+        if (r.error) return alertIn(d, r.error.message);
+        d.close(); if (window.switchToCrmView) window.switchToCrmView('customers'); else rerender();
+      });
+    });
+  }
   function rerender() { if (current === 'customers') renderCustomers(); else if (current === 'kanban') renderKanban(); }
 
   function shell(id, title, eyebrow, body) {
@@ -38,44 +53,54 @@
     }
     return c.auth.getSession().then(function (r) {
       if (r.data && r.data.session) return true;
-      shell(id, title, eyebrow, '<form class="dash-panel crm-login" id="' + id + '-login"><div class="dash-panel-title">Anmelden</div>' +
-        '<p class="dash-hint">Kundendaten sind geschützt. Gib deine Alpha-Mobil-Adresse ein. Du bekommst eine E-Mail mit einem Anmeldecode (und einem Link).</p>' +
+      var mode = 'login';
+      shell(id, title, eyebrow, '<form class="dash-panel crm-login" id="' + id + '-login"><div class="dash-panel-title" id="' + id + '-head">Anmelden</div>' +
+        '<p class="dash-hint" id="' + id + '-hint">Kundendaten sind geschützt. Melde dich mit deiner Alpha-Mobil-Adresse und deinem CRM-Passwort an.</p>' +
         '<input type="email" required autocomplete="email" placeholder="name@alpha-mobil.com" id="' + id + '-mail">' +
-        '<button class="dash-btn" type="submit" id="' + id + '-send">Code schicken</button>' +
-        '<div id="' + id + '-codebox" style="display:none;margin-top:14px"><input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code aus der E-Mail" id="' + id + '-code">' +
-        '<button class="dash-btn" type="button" id="' + id + '-verify">Anmelden</button></div>' +
-        '<p class="dash-hint" id="' + id + '-msg" style="margin-top:10px"></p></form>');
-      var msg = $(id + '-msg');
+        '<input type="password" required minlength="8" autocomplete="current-password" placeholder="Passwort" id="' + id + '-pw" style="margin-top:8px">' +
+        '<button class="dash-btn" type="submit" id="' + id + '-go">Anmelden</button>' +
+        '<p class="dash-hint" id="' + id + '-msg" style="margin-top:10px"></p>' +
+        '<p class="dash-hint" style="margin:6px 0 0"><button type="button" class="dash-link-btn" id="' + id + '-reg">Noch kein Passwort? Zugang anlegen</button> · ' +
+        '<button type="button" class="dash-link-btn" id="' + id + '-forgot">Passwort vergessen</button></p></form>');
+      var msg = $(id + '-msg'), pw = $(id + '-pw');
       var deutsch = function (m) {
         var t = String(m || ''), s = t.match(/after (\d+) seconds?/);
-        if (s) return 'Bitte ' + s[1] + ' Sekunden warten, bevor ein neuer Code angefordert wird.';
-        if (/expired|invalid/i.test(t)) return 'Der Code ist falsch oder abgelaufen. Bitte neu anfordern.';
+        if (s) return 'Bitte ' + s[1] + ' Sekunden warten und dann erneut versuchen.';
+        if (/invalid login/i.test(t)) return 'E-Mail oder Passwort stimmt nicht.';
+        if (/not confirmed/i.test(t)) return 'Bitte zuerst den Bestätigungslink in der E-Mail öffnen (egal in welchem Browser), dann hier anmelden.';
+        if (/already registered/i.test(t)) return 'Für diese Adresse gibt es schon einen Zugang. Bitte anmelden oder „Passwort vergessen“ nutzen.';
         if (/rate limit/i.test(t)) return 'Zu viele Versuche. Bitte ein paar Minuten warten.';
+        if (/password/i.test(t) && /(short|least|weak)/i.test(t)) return 'Das Passwort ist zu kurz oder zu einfach (mindestens 8 Zeichen).';
         return 'Fehler: ' + t;
       };
+      var setMode = function (m) {
+        mode = m;
+        $(id + '-head').textContent = m === 'register' ? 'Zugang anlegen' : m === 'forgot' ? 'Passwort zurücksetzen' : 'Anmelden';
+        $(id + '-go').textContent = m === 'register' ? 'Zugang anlegen' : m === 'forgot' ? 'Link zum Zurücksetzen schicken' : 'Anmelden';
+        pw.style.display = m === 'forgot' ? 'none' : ''; pw.required = m !== 'forgot';
+        pw.autocomplete = m === 'register' ? 'new-password' : 'current-password';
+        $(id + '-hint').textContent = m === 'register' ? 'Wähle ein Passwort (mindestens 8 Zeichen). Danach bekommst du eine E-Mail mit einem Bestätigungslink. Den einmal öffnen, egal wo, dann hier anmelden.'
+          : m === 'forgot' ? 'Du bekommst einen Link per E-Mail. Öffne ihn im Browser, dort legst du ein neues Passwort fest. Danach kannst du dich auch in der App damit anmelden.'
+          : 'Kundendaten sind geschützt. Melde dich mit deiner Alpha-Mobil-Adresse und deinem CRM-Passwort an.';
+        msg.textContent = '';
+      };
+      $(id + '-reg').onclick = function () { setMode(mode === 'register' ? 'login' : 'register'); };
+      $(id + '-forgot').onclick = function () { setMode(mode === 'forgot' ? 'login' : 'forgot'); };
       $(id + '-login').addEventListener('submit', function (e) {
         e.preventDefault();
-        var mail = $(id + '-mail').value.trim();
-        msg.textContent = 'Wird gesendet …';
-        c.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: location.origin + location.pathname } }).then(function (res) {
+        var mail = $(id + '-mail').value.trim(), p = pw.value;
+        msg.textContent = 'Einen Moment …';
+        var redirect = location.origin + location.pathname;
+        var q = mode === 'register' ? c.auth.signUp({ email: mail, password: p, options: { emailRedirectTo: redirect } })
+          : mode === 'forgot' ? c.auth.resetPasswordForEmail(mail, { redirectTo: redirect })
+          : c.auth.signInWithPassword({ email: mail, password: p });
+        q.then(function (res) {
           if (res.error) { msg.textContent = deutsch(res.error.message); return; }
-          $(id + '-codebox').style.display = 'block';
-          $(id + '-send').textContent = 'Code neu schicken';
-          msg.textContent = 'E-Mail ist unterwegs. Gib den Code hier ein. Den Link in der E-Mail brauchst du nicht, wenn du die App nutzt.';
-          $(id + '-code').focus();
-        });
-      });
-      var verify = function () {
-        var mail = $(id + '-mail').value.trim(), code = $(id + '-code').value.replace(/\D/g, '');
-        if (code.length < 6) { msg.textContent = 'Bitte den Code aus der E-Mail eingeben.'; return; }
-        msg.textContent = 'Wird geprüft …';
-        c.auth.verifyOtp({ email: mail, token: code, type: 'email' }).then(function (res) {
-          if (res.error) { msg.textContent = deutsch(res.error.message); return; }
+          if (mode === 'register') { setMode('login'); msg.textContent = 'Fast geschafft: Öffne den Bestätigungslink in der E-Mail und melde dich danach hier mit deinem Passwort an.'; return; }
+          if (mode === 'forgot') { msg.textContent = 'E-Mail ist unterwegs.'; return; }
           rerender();
         });
-      };
-      $(id + '-verify').addEventListener('click', verify);
-      $(id + '-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); verify(); } });
+      });
       return false;
     });
   }
@@ -84,8 +109,9 @@
     client().auth.getUser().then(function (r) {
       var el = $(id + '-right'); if (!el || !r.data.user) return;
       el.innerHTML = '<span class="dash-updated">' + esc(r.data.user.email) + (state.lastSync ? ' · Trello-Abgleich ' + esc(new Date(state.lastSync).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })) : '') +
-        '</span><button class="dash-link-btn" type="button" id="' + id + '-logout">Abmelden</button>';
+        '</span><button class="dash-link-btn" type="button" id="' + id + '-pwset">Passwort festlegen</button><button class="dash-link-btn" type="button" id="' + id + '-logout">Abmelden</button>';
       $(id + '-logout').onclick = function () { sb.auth.signOut(); };
+      $(id + '-pwset').onclick = newPassword;
     });
   }
 
