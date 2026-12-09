@@ -566,12 +566,18 @@
       card('', 'Status aller Fälle', '', stack(st, [COL.blue, BL, BL2])) +
       '</div></details>';
   }
-  var statsCache = null;
-  function loadStats(force) {
-    if (statsCache && !force && Date.now() - statsCache.t < 5 * 60 * 1000) return Promise.resolve(statsCache.d);
-    return sb.rpc('crm_stats').then(function (r) { if (r.error) throw r.error; statsCache = { t: Date.now(), d: r.data }; return r.data; });
+  var statsCache = {};
+  // boards: nur diese Trello-Boards zählen (wie die Team-Übersicht); ohne = alle
+  function loadStats(force, boards) {
+    var key = (boards || []).join(','), hit = statsCache[key];
+    if (hit && !force && Date.now() - hit.t < 5 * 60 * 1000) return Promise.resolve(hit.d);
+    var call = function (b) { return sb.rpc('crm_stats', b ? { p_boards: b } : {}); };
+    return call(boards && boards.length ? boards : null).then(function (r) {
+      if (r.error && boards) return call(null); // ältere Datenbankfunktion ohne Board-Filter
+      return r;
+    }).then(function (r) { if (r.error) throw r.error; statsCache[key] = { t: Date.now(), d: r.data }; return r.data; });
   }
-  function renderDashStats(elId) {
+  function renderDashStats(elId, boards) {
     var el = $(elId), c = client(); if (!el) return;
     if (!c) { el.innerHTML = ''; return; }
     c.auth.getSession().then(function (r) {
@@ -581,8 +587,8 @@
         return;
       }
       el.innerHTML = '<div class="dash-panel"><div class="dash-empty">Auswertung wird geladen …</div></div>';
-      loadStats().then(function (S) {
-        el.innerHTML = '<div class="am-head"><div class="dash-panel-title" style="margin:0">Auswertung</div><span class="dash-meta">alle Fälle aus dem CRM</span></div>' + dashStatsHTML(S);
+      loadStats(false, boards).then(function (S) {
+        el.innerHTML = '<div class="am-head"><div class="dash-panel-title" style="margin:0">Auswertung</div><span class="dash-meta">' + (boards && boards.length ? 'dieselben ' + boards.length + ' Boards wie oben' : 'alle Boards') + ', Stand des Trello-Abgleichs</span></div>' + dashStatsHTML(S);
         drawFigs();
       }).catch(function (e) { el.innerHTML = '<div class="dash-panel"><div class="dash-error">Auswertung nicht verfügbar: ' + esc(e.message || e) + '</div></div>'; });
     });
