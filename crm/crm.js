@@ -539,16 +539,16 @@
       stat('Neue Fälle, letzte 30 Tage', nf(neu30) + '<small>Ø ' + nf(Math.round(neu30 / 30 * 7)) + ' pro Woche</small>') +
       stat('Abschlussquote, letzte 12 Monate', (q * 100).toFixed(1).replace('.', ',') + ' %<small>' + nf(sa) + ' von ' + nf(sn) + '</small>') +
       stat('Offene Fälle', nf(S.status.offen) + '<small>' + nf(S.alter.alt) + ' davon älter als 3 Monate</small>') +
-      stat('Überfällig', nf(S.ueberfaellig) + '<small>' + nf(S.ohne_bewegung) + ' offen ohne Bewegung seit 7 Tagen</small>', S.ueberfaellig ? 'warn' : '') +
+      stat('Überfällig', nf(S.ueberfaellig) + '<small>Fälligkeit überschritten oder 6+ Wochen im System · ' + nf(S.ohne_bewegung) + ' seit 7+ Tagen ohne Bewegung</small>', S.ueberfaellig ? 'warn' : '') +
       '</div><div class="am-grid">' +
       card('am-w3', 'Fälle je Monat', 'neu angelegt und davon abgeschlossen', fig('am-f-mon', function (s) { columns(s, mon, [COL.blue, BL]); }) + legend([['Neu', COL.blue], ['Davon abgeschlossen', BL]])) +
-      card('', 'Neue Fälle je Partner', 'letzte 30 Tage', '<table class="am-tab">' + S.partner.slice().sort(function (a, b) { return b.neu30 - a.neu30; }).map(function (p) {
+      card('', 'Neue Fälle je Board', 'letzte 30 Tage', '<table class="am-tab">' + S.partner.slice().sort(function (a, b) { return b.neu30 - a.neu30; }).map(function (p) {
         return '<tr><td>' + esc(kurz(p.name)) + '</td><td>' + nf(p.neu30) + '</td><td>' + nf(p.offen) + ' offen</td></tr>'; }).join('') + '</table>') +
-      card('am-w2', 'Fälle je Partner', 'alle Karten', rowBars(S.partner.map(function (p) { return [kurz(p.name), p.gesamt, p]; }), pmax, function (r) {
+      card('am-w2', 'Fälle je Board', 'alle Karten mit PLZ', rowBars(S.partner.map(function (p) { return [kurz(p.name), p.gesamt, p]; }), pmax, function (r) {
         var p = r[2]; return '<i style="width:' + p.offen / p.gesamt * 100 + '%;background:' + COL.blue + '"></i><i style="width:' + p.erledigt / p.gesamt * 100 + '%;background:' + BL + '"></i><i style="width:' + p.geschlossen / p.gesamt * 100 + '%;background:' + BL2 + '"></i>'; }) +
         legend([['Offen', COL.blue], ['Erledigt', BL], ['Geschlossen', BL2]])) +
       card('am-w2', 'Wo die offenen Fälle liegen', 'Trello-Listen mit den meisten offenen Karten', rowBars(S.listen.map(function (l) { return [l.liste, l.n]; }), lmax, function () { return '<i style="width:100%;background:' + COL.blue + '"></i>'; })) +
-      '</div><p class="am-note">' + standText(S) + '. Geschlossen heißt: Karte liegt in einer Abbruch- oder Storno-Liste.</p>';
+      '</div><p class="am-note">' + standText(S) + '. Es gelten die Regeln der Team-Übersicht: nur Karten mit PLZ im Titel. Offen heißt nicht archiviert, nicht abgehakt und nicht in einer Liste wie Erledigt, Fertig, Storniert, Gesperrt, Keine Rückmeldung, Keine Reaktion, Kb an Kd, Abgelehnt oder Rechnung schreiben. Geschlossen heißt Abbruch- oder Storno-Liste.</p>';
   }
   function crmStatsHTML(S) {
     var stamm = S.verteilung.f2 + S.verteilung.f3 + S.verteilung.f4;
