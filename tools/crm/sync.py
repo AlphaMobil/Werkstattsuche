@@ -258,10 +258,14 @@ def main():
             print(f'::warning::Board {bid} übersprungen (kein Zugriff?): {e}')
             continue
         partner.append({'id': b['id'], 'name': b['name'], 'short_link': b.get('shortLink'), 'url': b.get('url')})
-        listen = {l['id']: l['name'] for l in trello(f'/boards/{bid}/lists', filter='all', fields='name')}
+        alle_listen = trello(f'/boards/{bid}/lists', filter='all', fields='name,closed')
+        listen = {l['id']: l['name'] for l in alle_listen}
+        liste_archiviert = {l['id'] for l in alle_listen if l.get('closed')}
         ks = alle_karten(bid)
         for k in ks:
             k['_board'] = b['id']; k['_liste'] = listen.get(k.get('idList'), '–')
+            # Karte in archivierter Liste zählt wie eine archivierte Karte (wie in der Team-Übersicht)
+            k['_archiviert'] = bool(k.get('closed')) or k.get('idList') in liste_archiviert
         karten += ks
         for cl in trello(f'/boards/{bid}/checklists', checkItems='all', checkItem_fields='name,state', fields='idCard,name'):
             for it in cl.get('checkItems') or []:
@@ -374,7 +378,7 @@ def main():
             'customer_id': alt.get('customer_id') if manuell else zuordnung.get(k['id']),
             'zuordnung': 'manuell' if manuell else 'auto',
             'titel': (k.get('name') or '')[:300], 'beschreibung': (k.get('desc') or '')[:20000],
-            'liste': liste, 'status': st, 'archiviert': bool(k.get('closed')),
+            'liste': liste, 'status': st, 'archiviert': k['_archiviert'],
             'faellig': k.get('due'), 'faellig_erledigt': k.get('dueComplete'),
             'angelegt': angelegt(k['id']), 'letzte_aktivitaet': k.get('dateLastActivity'),
             'url': k.get('shortUrl') or k.get('url'), 'felder': {a: b for a, b in felder[k['id']].items() if not a.startswith('_') and a != 'Telefon2'},
