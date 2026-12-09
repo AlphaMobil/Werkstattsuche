@@ -64,6 +64,8 @@ STATUS = [  # erster Treffer gewinnt
 ]
 STATUS_RE = [(n, re.compile(m, re.I)) for n, m in STATUS]
 NEGATION = re.compile(r'keine ersatzteile|nicht (getauscht|gewechselt|verbaut|erneuert|eingebaut|montiert)|ohne ersatzteile|ersatzteile werden nicht', re.I)
+# „soll ersetzt werden“, „muss bei nächster Anfahrt erneuert werden“, „nicht lieferbar“ = noch nicht verbaut, sondern benötigt
+OFFEN = re.compile(r'\b(soll|sollen|sollte|muss|m(ü|ue)ssen|m(ü|ue)sste|m(ü|ue)ssten)\b.{0,80}\bwerden\b|nicht lieferbar', re.I)
 MAIL = re.compile(r'datenschutz|fahrzeugmodell|betreff:|\bvon:|schrieb am|freundliche(n)? gr(ü|ue)(ß|ss)|sehr geehrte|gesendet (von|mit)|original-nachricht|wrote:|^\s*(guten tag|hallo)\b', re.I)
 LF = re.compile(r'\b(?:lf|lieferschein)\s*:?\s*(\d{6,}(?:-\d+)?)', re.I)
 RE_NR = re.compile(r'\b(?:re|rechnung)\.?\s*:?\s*(\d{4,})', re.I)
@@ -88,6 +90,7 @@ def erkennen(text):
         if s.rstrip().endswith('?') or NEGATION.search(s): continue
         st = next((n for n, r in STATUS_RE if r.search(s)), None)
         if not st: continue
+        if st in ('verbaut', 'bestellt') and OFFEN.search(s): st = 'benötigt'
         rest, teile = s, []
         for name, r in TEILE_RE:
             m = r.search(rest)
