@@ -290,10 +290,14 @@ def main():
         f = lesen(k); felder[k['id']] = f
         keys[k['id']] = schluessel(f)
         for key in keys[k['id']]:
-            namen.setdefault(key, set()).add(norm_name(f.get('Name')) or k['id'])
-    # Merkmale, die bei vielen verschiedenen Namen vorkommen (z. B. Firmen- oder Werkstattnummer),
-    # verbinden keine Kunden – sonst würden fremde Fälle in einem Konto landen.
-    sammel = {key for key, n in namen.items() if len(n) > 3}
+            nm = norm_name(f.get('Name'))
+            if nm: namen.setdefault(key, set()).add(nm)
+    # Ein Merkmal (Telefon, E-Mail, FIN) verbindet nur Karten mit passendem Namen. Taucht es bei
+    # verschiedenen Personen auf (Haushalt, Händler, weiterverkauftes Fahrzeug), wird es nicht genutzt.
+    def passt(a, b):
+        return bool({t for t in a.split() if len(t) >= 3} & {t for t in b.split() if len(t) >= 3})
+    sammel = {key for key, n in namen.items()
+              if key[0] != 'name_plz' and any(not passt(a, b) for a in n for b in n)}
     for k in karten:
         keys[k['id']] = [key for key in keys[k['id']] if key not in sammel]
     for k in karten:
