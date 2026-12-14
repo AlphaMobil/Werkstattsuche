@@ -781,8 +781,8 @@
     var neu = !w; w = w || { land: 'Deutschland', kundengruppe: 'Werkstatt/Händler' };
     var d = dialog(neu ? 'Neue Werkstatt' : esc(wName(w)),
       '<form class="crm-form" id="cw-f">' +
-      '<label class="wide">Zeile einfügen<textarea class="crm-input" id="cw-paste" rows="2" placeholder="Kopierte Zeile hier einfügen, z. B. aus JTL oder der alten Tabelle. Die Felder werden automatisch ausgefüllt."></textarea></label>' +
-      '<p class="dash-hint wide" id="cw-pinfo" style="margin:0"></p>' +
+      (neu ? '<label class="wide">Zeile einfügen<textarea class="crm-input" id="cw-paste" rows="2" placeholder="Kopierte Zeile hier einfügen, z. B. aus JTL oder der alten Tabelle. Die Felder werden automatisch ausgefüllt."></textarea></label>' +
+      '<p class="dash-hint wide" id="cw-pinfo" style="margin:0"></p>' : '') +
       WF.map(function (x) {
         if (x[0] === 'status') return '<div class="wide cw-ms-wrap"><span class="cw-ms-lab">Labels (wie in JTL)</span><input type="hidden" name="status" value="' + esc(labelListe(w.status).join(', ')) + '">' +
           '<button type="button" class="crm-input cw-ms-btn" id="cw-ms-btn" aria-haspopup="listbox"></button><div class="cw-ms-pop" id="cw-ms-pop" hidden role="listbox" aria-multiselectable="true"></div></div>';
@@ -811,7 +811,7 @@
     d.addEventListener('click', function (e) { if (!msPop.hidden && !e.target.closest('.cw-ms-wrap')) msPop.hidden = true; });
     msSync();
     var fill = function (o) { Object.keys(o).forEach(function (k) { var el = f.elements[k]; if (el && o[k]) el.value = o[k]; }); msSync(); };
-    $('cw-paste').addEventListener('input', function (e) {
+    if (neu) $('cw-paste').addEventListener('input', function (e) {
       var lines = e.target.value.split(/\r?\n/).filter(function (x) { return x.trim(); });
       var info = $('cw-pinfo');
       if (!lines.length) { info.textContent = ''; multi = null; return; }
