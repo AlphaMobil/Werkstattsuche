@@ -623,19 +623,12 @@
   }
   function crmStatsHTML(S) {
     var stamm = S.verteilung.f2 + S.verteilung.f3 + S.verteilung.f4;
-    var reg = S.region.map(function (r) { return [r.r + 'xxxx', r.n]; });
-    var ver = [['1 Fall', S.verteilung.f1], ['2 Fälle', S.verteilung.f2], ['3 Fälle', S.verteilung.f3], ['4 und mehr', S.verteilung.f4]];
-    var st = [['Offen', S.status.offen], ['Erledigt', S.status.erledigt], ['Geschlossen', S.status.geschlossen]];
     return '<div class="am-strip am-card">' +
       stat('Kundenkonten', nf(S.kunden)) +
       stat('Stammkunden (2+ Fälle)', nf(stamm) + '<small>' + Math.round(stamm / (S.kunden || 1) * 100) + ' % aller Kunden</small>') +
       stat('Ø Durchlaufzeit', String(S.dauer_tage || 0).replace('.', ',') + ' Tage<small>erledigte Fälle, letzte 6 Monate</small>') +
       stat('Karten ohne Kundenkonto', nf(S.ohne_konto) + '<small>' + nf(S.ohne_konto_offen) + ' davon offen</small>', S.ohne_konto_offen ? 'warn' : '') +
-      '</div><details class="am-more"><summary>Diagramme anzeigen</summary><div class="am-grid" style="margin-top:12px">' +
-      card('am-w2', 'Kunden nach PLZ-Region', 'erste Ziffer der Postleitzahl', fig('am-f-reg', function (s) { columns(s, reg, [COL.blue]); })) +
-      card('', 'Fälle pro Kunde', '', stack(ver, [BL2, BL, '#4f7ba3', COL.blue])) +
-      card('', 'Status aller Fälle', '', stack(st, [COL.blue, BL, BL2])) +
-      '</div></details>';
+      '</div>';
   }
   var statsCache = {};
   // boards: nur diese Trello-Boards zählen (wie die Team-Übersicht); ohne = alle
