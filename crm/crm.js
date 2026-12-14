@@ -20,7 +20,7 @@
     sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
     sb.auth.onAuthStateChange(function (ev) {
       if (ev === 'PASSWORD_RECOVERY') return setTimeout(newPassword, 300);
-      if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') rerender();
+      if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') { rerender(); if (window.onCrmAuth) window.onCrmAuth(ev); }
     });
     return sb;
   }
@@ -37,7 +37,7 @@
       });
     });
   }
-  function rerender() { if (current === 'customers') renderCustomers(); else if (current === 'kanban') renderKanban(); }
+  function rerender() { if (current === 'customers') renderCustomers(); else if (current === 'kanban') renderKanban(); else if (current === 'werkstaetten') renderWerkstaetten(); }
 
   function shell(id, title, eyebrow, body) {
     $(id).innerHTML = '<div class="dash-inner"><div class="dash-head"><div><div class="dash-eyebrow">' + eyebrow + '</div><h2 class="dash-title">' + title +
@@ -614,9 +614,253 @@
     });
   }
 
+  /* ------------------------------------------------------------- Werkstätten */
+  // Servicepartner-Netz, früher Blatt „Werkstätten“ der Google-Tabelle (supabase/migrations/007_werkstaetten.sql).
+  // Die Werkstattsuche auf der PLZ-Karte liest nur noch diese Tabelle.
+  var WF = [['status', 'Status / Kontaktart'], ['kundennr', 'Kundennummer'], ['firma', 'Firma'], ['vorname', 'Vorname'], ['nachname', 'Nachname'],
+    ['telefon', 'Telefon'], ['mobil', 'Mobil'], ['email', 'E-Mail'], ['fax', 'Fax / Zusatz'], ['strasse', 'Straße'], ['plz', 'PLZ'], ['ort', 'Ort'],
+    ['land', 'Land'], ['kundengruppe', 'Kundengruppe']];
+  var WSPALTEN = 'id,kundennr,status,firma,vorname,nachname,telefon,mobil,email,fax,strasse,plz,ort,land,kundengruppe,notiz,lat,lon,geo_adresse,aktualisiert,geaendert_von';
+  var ws = { rows: [], q: '', f: 'alle', loaded: false };
+  var wName = function (w) { return w.firma || [w.vorname, w.nachname].filter(Boolean).join(' ') || 'Ohne Namen'; };
+  var wAdr = function (w) { return [w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '); };
+
+  // Alle Zeilen holen (PostgREST liefert höchstens 1000 pro Abfrage)
+  function alleWerkstaetten(cols) {
+    var out = [];
+    var seite = function (von) {
+      return sb.from('werkstaetten').select(cols).order('firma', { ascending: true, nullsFirst: false }).range(von, von + 999).then(function (r) {
+        if (r.error) throw r.error;
+        out = out.concat(r.data || []);
+        return (r.data || []).length === 1000 ? seite(von + 1000) : out;
+      });
+    };
+    return seite(0);
+  }
+
+  function loadWerkstaettenFuerSuche() {
+    var c = client(); if (!c) return Promise.resolve(null);
+    return c.auth.getSession().then(function (r) {
+      if (!r.data || !r.data.session) return null;
+      return alleWerkstaetten('kundennr,status,firma,vorname,nachname,telefon,mobil,email,strasse,plz,ort,lat,lon').then(function (rows) {
+        return rows.map(function (w) {
+          return { name: wName(w), phone: w.telefon || '', mobile: w.mobil || '', email: w.email || '', street: w.strasse || '', plz: w.plz || '', city: w.ort || '',
+            label: w.status || '', contact: w.firma ? [w.vorname, w.nachname].filter(Boolean).join(' ') : '', kundennr: w.kundennr || '',
+            lat: typeof w.lat === 'number' ? w.lat : null, lon: typeof w.lon === 'number' ? w.lon : null };
+        });
+      });
+    });
+  }
+
+  // Eine kopierte Zeile (z. B. aus JTL oder der alten Tabelle) in Felder zerlegen.
+  // Standardformat (Tab): Status, Nummer, Firma, Nachname, Vorname, Telefon, Mobil, E-Mail, Straße, PLZ, Ort, Land, Kundengruppe[, Fax]
+  // Weicht die Zeile davon ab, werden die Felder am Inhalt erkannt (E-Mail, PLZ, Telefonnummern, Status-Wörter …).
+  var STATUS_RE = /^(aktiv|e-?mail|nur telefon|auf nachfrage|geschlossen|gesperrt|eingetragen|inaktiv)\b/i;
+  var LAND_RE = /^(deutschland|österreich|oesterreich|schweiz|niederlande|polen|dänemark|frankreich|luxemburg|belgien|tschechien)$/i;
+  var GRUPPE_RE = /^(werkstatt\s*\/\s*händler|werkstatt|händler|endkunde|partner)$/i;
+  function parseZeile(line) {
+    line = String(line || '').replace(/​/g, '').replace(/\s+$/, '');
+    if (!line.trim()) return null;
+    var sep = line.indexOf('\t') >= 0 ? '\t' : (line.split(';').length > 3 ? ';' : (line.split('|').length > 3 ? '|' : null));
+    var cols = sep ? line.split(sep) : line.split(/\s{2,}|,\s+(?=\d{5}\b)/);
+    cols = cols.map(function (c) { return c.trim().replace(/^"(.*)"$/, '$1').trim(); });
+    var o = {};
+    if (cols.length >= 11 && /^\d{4,5}$/.test(cols[9]) && !/@/.test(cols[8])) {
+      ['status', 'kundennr', 'firma', 'nachname', 'vorname', 'telefon', 'mobil', 'email', 'strasse', 'plz', 'ort', 'land', 'kundengruppe', 'fax'].forEach(function (k, i) { if (cols[i]) o[k] = cols[i]; });
+    } else {
+      var rest = [], plzAt = -1, nameSeen = false, best = -1;
+      // Welche fünfstellige Zahl ist die PLZ? Die, auf die ein Ortsname folgt (sonst die letzte); eine davor ist die Kundennummer.
+      cols.forEach(function (c, i) {
+        if (!/^\d{5}$/.test(c)) return;
+        var sc = (/[a-zäöüß]/i.test(cols[i + 1] || '') && !/@/.test(cols[i + 1]) ? 2 : 0) + (/[a-zäöüß].*\d|\d.*[a-zäöüß]/i.test(cols[i - 1] || '') ? 1 : 0);
+        if (sc >= best) { best = sc; plzAt = i; }
+      });
+      cols.forEach(function (c, i) {
+        if (!c) return;
+        var m;
+        if (!o.email && /^[^\s@]+@[^\s@]+\.[^\s@]+/.test(c)) o.email = c;
+        else if (i === plzAt) o.plz = c;
+        else if (!o.plz && (m = c.match(/^(\d{5})\s+(.+)$/))) { o.plz = m[1]; o.ort = m[2]; plzAt = i; }
+        else if (!o.status && STATUS_RE.test(c)) o.status = c;
+        else if (!o.land && LAND_RE.test(c)) o.land = c;
+        else if (!o.kundengruppe && GRUPPE_RE.test(c)) o.kundengruppe = c;
+        else if (!o.kundennr && !nameSeen && /^[1-9]\d{3,6}$/.test(c)) o.kundennr = c;
+        else if (/^[+=(]?[\d\s\/()+\-–.]{6,}$/.test(c) && c.replace(/\D/g, '').length >= 6) {
+          var mobil = /^(\+|=\+|00)?(49)?\s*\(?0?\)?\s*1[5-7]/.test(c.replace(/^=/, ''));
+          if (mobil && !o.mobil) o.mobil = c; else if (!o.telefon) o.telefon = c; else if (!o.mobil) o.mobil = c; else if (!o.fax) o.fax = c;
+        } else { rest.push({ c: c, i: i }); nameSeen = true; }
+      });
+      if (plzAt >= 0) {
+        rest = rest.filter(function (x) {
+          if (!o.ort && x.i === plzAt + 1) { o.ort = x.c; return false; }
+          if (!o.strasse && x.i === plzAt - 1) { o.strasse = x.c; return false; }
+          return true;
+        });
+      }
+      if (!o.strasse) rest = rest.filter(function (x) { if (!o.strasse && /\d/.test(x.c) && /(str|weg|platz|allee|ring|damm|gasse|chaussee|ufer|markt|hof)/i.test(x.c)) { o.strasse = x.c; return false; } return true; });
+      if (rest[0]) o.firma = rest[0].c;
+      if (rest[1]) o.nachname = rest[1].c;
+      if (rest[2]) o.vorname = rest[2].c;
+      if (rest[3]) o.notiz = rest.slice(3).map(function (x) { return x.c; }).join(' · ');
+    }
+    if (o.plz) o.plz = String(o.plz).padStart(5, '0');
+    return o;
+  }
+
+  function geocodeW(w) {
+    var adr = [w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    if (!adr || typeof window.geocodeAddressText !== 'function') return Promise.resolve(null);
+    return window.geocodeAddressText(adr).then(function (c) { return c ? { lat: c.lat, lon: c.lon, geo_adresse: adr } : null; }).catch(function () { return null; });
+  }
+
+  function renderWerkstaetten() {
+    current = 'werkstaetten';
+    needLogin('crm-werkstaetten', 'Werkstätten', 'CRM').then(function (ok) {
+      if (!ok) return;
+      shell('crm-werkstaetten', 'Werkstätten', 'CRM',
+        '<p class="dash-hint">Das Servicepartner-Netz für die Werkstattsuche auf der PLZ-Karte. Änderungen gelten sofort für alle. Beim Speichern wird der Standort aus der Adresse ermittelt.</p>' +
+        '<div class="crm-toolbar"><input type="search" class="crm-input" id="cw-q" placeholder="Name, Nummer, PLZ, Ort, Telefon oder E-Mail" value="' + esc(ws.q) + '">' +
+        '<div class="crm-tabs" id="cw-tabs"></div><button type="button" class="dash-btn" id="cw-new">+ Werkstatt</button></div>' +
+        '<div class="dash-panel"><div id="cw-list"><div class="dash-empty">Wird geladen …</div></div></div>');
+      userLine('crm-werkstaetten');
+      var t; $('cw-q').addEventListener('input', function (e) { clearTimeout(t); t = setTimeout(function () { ws.q = e.target.value.trim(); drawW(); }, 150); });
+      $('cw-new').onclick = function () { werkstattDialog(null); };
+      $('cw-tabs').onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; ws.f = b.dataset.f; drawW(); };
+      $('cw-list').onclick = function (e) { var r = e.target.closest('[data-w]'); if (!r || e.target.closest('a')) return; werkstattDialog(ws.rows.find(function (x) { return x.id === r.dataset.w; })); };
+      loadW();
+    });
+  }
+  function loadW() {
+    return alleWerkstaetten(WSPALTEN).then(function (rows) { ws.rows = rows; ws.loaded = true; drawW(); })
+      .catch(function (e) { var l = $('cw-list'); if (l) l.innerHTML = '<div class="dash-error">' + esc(e.message || e) + '</div>'; });
+  }
+  var WFILTER = [['alle', 'Alle'], ['aktiv', 'Aktiv', function (w) { return /(^|,\s*)aktiv/i.test(w.status || ''); }],
+    ['telefon', 'Nur Telefon', function (w) { return /nur telefon/i.test(w.status || ''); }], ['email', 'E-Mail', function (w) { return /^e-?mail/i.test(w.status || ''); }],
+    ['zu', 'Geschlossen / gesperrt', function (w) { return /geschlossen|gesperrt/i.test((w.status || '') + ' ' + (w.firma || '')); }],
+    ['ohne', 'Ohne Standort', function (w) { return w.lat == null; }]];
+  function drawW() {
+    var l = $('cw-list'); if (!l) return;
+    var norm = function (v) { return String(v || '').toLowerCase(); }, q = norm(ws.q), qd = ws.q.replace(/\D/g, '');
+    $('cw-tabs').innerHTML = WFILTER.map(function (x) { var n = x[2] ? ws.rows.filter(x[2]).length : ws.rows.length; return '<button type="button" class="crm-tab' + (ws.f === x[0] ? ' on' : '') + '" data-f="' + x[0] + '">' + x[1] + '<span class="n">' + n + '</span></button>'; }).join('');
+    var fil = (WFILTER.find(function (x) { return x[0] === ws.f; }) || [])[2];
+    var rows = ws.rows.filter(function (w) {
+      if (fil && !fil(w)) return false;
+      if (!q) return true;
+      var hay = norm([w.kundennr, w.firma, w.vorname, w.nachname, w.strasse, w.plz, w.ort, w.email, w.status].join(' '));
+      return hay.indexOf(q) >= 0 || (qd.length >= 4 && [w.telefon, w.mobil].some(function (p) { return String(p || '').replace(/\D/g, '').indexOf(qd) >= 0; }));
+    });
+    var tel = function (p) { return p ? '<a href="tel:' + esc(String(p).replace(/[^\d+]/g, '')) + '">' + esc(p) + '</a>' : ''; };
+    l.innerHTML = rows.length ? '<div class="cw-wrap"><table class="cw-table"><thead><tr><th>Nr.</th><th>Werkstatt</th><th>Telefon</th><th>E-Mail</th><th>Adresse</th><th>Status</th><th title="Standort für die Werkstattsuche">Karte</th></tr></thead><tbody>' +
+      rows.slice(0, 400).map(function (w) {
+        return '<tr data-w="' + w.id + '" tabindex="0"><td class="cw-nr">' + esc(w.kundennr || '') + '</td><td><b>' + esc(wName(w)) + '</b>' + (w.firma && (w.vorname || w.nachname) ? '<small>' + esc([w.vorname, w.nachname].filter(Boolean).join(' ')) + '</small>' : '') + '</td>' +
+          '<td>' + tel(w.telefon) + (w.mobil ? '<small>' + tel(w.mobil) + '</small>' : '') + '</td><td>' + (w.email ? '<a href="mailto:' + esc(w.email) + '">' + esc(w.email) + '</a>' : '') + '</td>' +
+          '<td>' + esc(wAdr(w)) + '</td><td>' + (w.status ? '<span class="crm-badge' + (/geschlossen|gesperrt/i.test(w.status) ? ' amber' : /(^|,\s*)aktiv/i.test(w.status) ? ' ok' : '') + '">' + esc(w.status.replace(/,?\s*Eingetragen 2L/i, '') || w.status) + '</span>' : '') + '</td>' +
+          '<td>' + (w.lat != null ? '✓' : '<span class="crm-badge amber">fehlt</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' + (rows.length > 400 ? '<p class="dash-hint">' + (rows.length - 400) + ' weitere, bitte Suche eingrenzen.</p>' : '')
+      : '<div class="dash-empty">Keine Treffer.</div>';
+  }
+
+  function werkstattDialog(w) {
+    var neu = !w; w = w || { land: 'Deutschland', kundengruppe: 'Werkstatt/Händler' };
+    var d = dialog(neu ? 'Neue Werkstatt' : esc(wName(w)),
+      '<form class="crm-form" id="cw-f">' +
+      '<label class="wide">Zeile einfügen<textarea class="crm-input" id="cw-paste" rows="2" placeholder="Kopierte Zeile hier einfügen, z. B. aus JTL oder der alten Tabelle. Die Felder werden automatisch ausgefüllt."></textarea></label>' +
+      '<p class="dash-hint wide" id="cw-pinfo" style="margin:0"></p>' +
+      WF.map(function (x) { return '<label' + (x[0] === 'status' ? ' class="wide"' : '') + '>' + x[1] + '<input class="crm-input" name="' + x[0] + '" value="' + esc(w[x[0]] || '') + '"' + (x[0] === 'plz' ? ' inputmode="numeric" maxlength="5"' : '') + '></label>'; }).join('') +
+      '<label class="wide">Notiz<textarea class="crm-input" name="notiz">' + esc(w.notiz || '') + '</textarea></label>' +
+      '<p class="dash-hint wide" id="cw-geo" style="margin:0">' + (w.lat != null ? 'Standort: ' + w.lat.toFixed(5) + ', ' + w.lon.toFixed(5) + (w.geo_adresse ? ' (' + esc(w.geo_adresse) + ')' : '') : 'Standort wird beim Speichern aus der Adresse ermittelt.') +
+      (w.aktualisiert ? '<br>Zuletzt geändert ' + fmtD(w.aktualisiert) + (w.geaendert_von ? ' von ' + esc(w.geaendert_von) : '') : '') + '</p>' +
+      '<div class="crm-acts wide"><button class="dash-btn" type="submit" id="cw-save">Speichern</button>' +
+      (!neu ? '<button type="button" class="crm-btn2" id="cw-geo-btn">Standort neu ermitteln</button><button type="button" class="crm-btn2" id="cw-del" style="color:var(--danger)">Löschen</button>' : '') + '</div></form>');
+    var f = $('cw-f'), multi = null;
+    var fill = function (o) { Object.keys(o).forEach(function (k) { var el = f.elements[k]; if (el && o[k]) el.value = o[k]; }); };
+    $('cw-paste').addEventListener('input', function (e) {
+      var lines = e.target.value.split(/\r?\n/).filter(function (x) { return x.trim(); });
+      var info = $('cw-pinfo');
+      if (!lines.length) { info.textContent = ''; multi = null; return; }
+      if (lines.length === 1) {
+        var o = parseZeile(lines[0]); multi = null;
+        if (!o) return;
+        WF.forEach(function (x) { if (x[0] !== 'land' && x[0] !== 'kundengruppe') f.elements[x[0]].value = ''; });
+        fill(o); if (o.notiz) f.elements.notiz.value = o.notiz;
+        info.textContent = 'Felder ausgefüllt. Bitte kurz prüfen und speichern.';
+      } else {
+        multi = lines.map(parseZeile).filter(Boolean);
+        fill(multi[0]);
+        info.innerHTML = '<b>' + multi.length + ' Zeilen erkannt.</b> Oben steht die erste. <button type="button" class="dash-link-btn" id="cw-all">Alle ' + multi.length + ' anlegen</button>';
+        $('cw-all').onclick = function () { bulkAnlegen(multi, d); };
+      }
+    });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var row = {};
+      new FormData(f).forEach(function (v, k) { row[k] = String(v).trim() || null; });
+      if (!row.firma && !row.nachname && !row.vorname) return alertIn(d, 'Bitte mindestens Firma oder Name angeben.');
+      if (row.plz && !/^\d{5}$/.test(row.plz)) return alertIn(d, 'Die PLZ muss fünfstellig sein.');
+      var save = $('cw-save'); save.disabled = true; save.textContent = 'Standort wird ermittelt …';
+      var adrNeu = neu || w.lat == null || ['strasse', 'plz', 'ort'].some(function (k) { return (row[k] || '') !== (w[k] || ''); });
+      (adrNeu ? geocodeW(row) : Promise.resolve(false)).then(function (g) {
+        if (g) Object.assign(row, g);
+        else if (adrNeu) Object.assign(row, { lat: null, lon: null, geo_adresse: null });
+        save.textContent = 'Wird gespeichert …';
+        var q = neu ? sb.from('werkstaetten').insert(row) : sb.from('werkstaetten').update(row).eq('id', w.id);
+        return q.then(function (r) {
+          save.disabled = false; save.textContent = 'Speichern';
+          if (r.error) return alertIn(d, /duplicate|unique/i.test(r.error.message) ? 'Diese Kundennummer gibt es schon.' : r.error.message);
+          d.close(); loadW(); werkstattGeaendert();
+          if (adrNeu && !g) setTimeout(function () { alert('Gespeichert, aber der Standort konnte aus der Adresse nicht ermittelt werden. Bitte Adresse prüfen.'); }, 50);
+        });
+      });
+    });
+    var gb = $('cw-geo-btn');
+    if (gb) gb.onclick = function () {
+      var row = {}; new FormData(f).forEach(function (v, k) { row[k] = String(v).trim() || null; });
+      gb.disabled = true; gb.textContent = 'Wird ermittelt …';
+      geocodeW(row).then(function (g) {
+        gb.disabled = false; gb.textContent = 'Standort neu ermitteln';
+        if (!g) return alertIn(d, 'Adresse wurde nicht gefunden.');
+        sb.from('werkstaetten').update(g).eq('id', w.id).then(function (r) {
+          if (r.error) return alertIn(d, r.error.message);
+          w.lat = g.lat; w.lon = g.lon; $('cw-geo').textContent = 'Standort: ' + g.lat.toFixed(5) + ', ' + g.lon.toFixed(5) + ' (' + g.geo_adresse + ')';
+          loadW(); werkstattGeaendert();
+        });
+      });
+    };
+    var del = $('cw-del');
+    if (del) del.onclick = function () {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Wirklich löschen?'; return; }
+      sb.from('werkstaetten').delete().eq('id', w.id).then(function (r) { if (r.error) return alertIn(d, r.error.message); d.close(); loadW(); werkstattGeaendert(); });
+    };
+  }
+
+  // Mehrere eingefügte Zeilen auf einmal anlegen (vorhandene Kundennummern werden aktualisiert)
+  function bulkAnlegen(list, d) {
+    var info = $('cw-pinfo'), ok = 0, fehler = [], i = 0;
+    var weiter = function () {
+      if (i >= list.length) {
+        info.innerHTML = '<b>' + ok + ' von ' + list.length + ' gespeichert.</b>' + (fehler.length ? '<br>' + fehler.map(esc).join('<br>') : '');
+        loadW(); werkstattGeaendert(); return;
+      }
+      var o = Object.assign({ land: 'Deutschland', kundengruppe: 'Werkstatt/Händler' }, list[i++]);
+      info.textContent = 'Zeile ' + i + ' von ' + list.length + ' …';
+      if (!o.firma && !o.nachname) { fehler.push('Zeile ' + i + ': kein Name erkannt'); return weiter(); }
+      geocodeW(o).then(function (g) {
+        if (g) Object.assign(o, g);
+        var q = o.kundennr ? sb.from('werkstaetten').upsert(o, { onConflict: 'kundennr' }) : sb.from('werkstaetten').insert(o);
+        return q.then(function (r) { if (r.error) fehler.push('Zeile ' + i + ' (' + (o.firma || o.nachname) + '): ' + r.error.message); else ok++; });
+      }).then(function () { setTimeout(weiter, 600); }); // LocationIQ: höchstens 2 Anfragen pro Sekunde
+    };
+    weiter();
+  }
+  // Werkstattsuche auf der Karte neu laden, wenn sich etwas geändert hat
+  function werkstattGeaendert() { if (window.onWerkstaettenGeaendert) window.onWerkstaettenGeaendert(); }
+
   /* Öffentliche Schnittstelle für index.html */
   window.AMCRM = {
-    show: function (which) { if (which === 'kanban') renderKanban(); else renderCustomers(); },
+    show: function (which) { if (which === 'kanban') renderKanban(); else if (which === 'werkstaetten') renderWerkstaetten(); else renderCustomers(); },
+    // Werkstattsuche (PLZ-Karte): Werkstätten nur noch aus Supabase, null = nicht angemeldet
+    loadWerkstaetten: loadWerkstaettenFuerSuche,
+    parseWerkstattZeile: parseZeile,
     renderStats: renderDashStats,
     // Aus dem Dashboard: Kundenkonto zu einer Trello-Karte öffnen
     openByCard: function (cardId) {
