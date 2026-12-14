@@ -2251,6 +2251,8 @@
   .tp-save-btn, .tp-del-btn { border-radius: 6px; }
   .tp-stats { border-radius: 6px; background: none; border: 1px solid var(--border); }
   .tp-stats b { font-family: var(--font-body); font-weight: 700; color: var(--navy); }
+  /* Im Tourenplaner keine Werkstätten anzeigen (Nick, 14.12.) */
+  body.view-tour #werkstatt-overlay { display: none !important; }
   /* Feld „Kunden-PLZ prüfen“ über dem Tourenplaner: auf Nicks Wunsch ausgeblendet (14.12.) */
   body.view-tour .console { display: none !important; }
   body.view-tour .console { padding: 10px 28px; }
@@ -5031,6 +5033,8 @@
     tpModal.classList.remove('open');
     if (window.AMTOUR) window.AMTOUR.open();
     initMapIfNeeded();
+    // Im Tourenplaner keine Werkstätten (Nick, 14.12.): Pins aus, Werkstatt-Liste per CSS aus
+    if (map && werkstattPinLayer && map.hasLayer(werkstattPinLayer)) map.removeLayer(werkstattPinLayer);
     setTimeout(function() { if (map) map.invalidateSize(); }, 50);
     updateNavActive();
   }
@@ -5076,6 +5080,7 @@
     if (document.body.classList.contains('view-tour')) {
       document.body.classList.remove('view-tour');
       if (window.AMTOUR) window.AMTOUR.close();
+      if (map && werkstattPinLayer && !map.hasLayer(werkstattPinLayer)) werkstattPinLayer.addTo(map); // Werkstatt-Pins wieder zeigen
       setTimeout(function() { if (map) map.invalidateSize(); }, 50);
     }
     var panel = document.getElementById('settings-panel');
