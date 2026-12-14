@@ -1739,6 +1739,7 @@
   .nav-close:hover { color: #fff; }
   .nav-section-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,0.5); padding: 0 10px 8px; }
   .nav-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: none; color: #fff; border-radius: 10px; padding: 10px; cursor: pointer; font-family: var(--font-body); margin-bottom: 2px; }
+  .nav-item[hidden] { display: none; }
   .nav-item:hover, .nav-item:focus-visible { background: rgba(255,255,255,0.08); outline: none; }
   .nav-item.active { background: rgba(255,255,255,0.14); box-shadow: inset 3px 0 0 #fff; }
   .nav-ico { width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,0.1); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
@@ -2339,7 +2340,7 @@
     <button type="button" class="nav-item" data-nav="plz"><span class="nav-ico">🗺️</span><span><b>PLZ-Karte</b><small>Partner &amp; Werkst&auml;tten finden</small></span></button>
     <button type="button" class="nav-item" data-nav="dashboard"><span class="nav-ico">📊</span><span><b>Dashboard</b><small>Offene Karten, E-Mails, To-dos</small></span></button>
     <button type="button" class="nav-item" data-nav="customers"><span class="nav-ico">👥</span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
-    <button type="button" class="nav-item" data-nav="kanban"><span class="nav-ico">🗂️</span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
+    <button type="button" class="nav-item" data-nav="kanban" hidden><span class="nav-ico">🗂️</span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
     <button type="button" class="nav-item" data-nav="werkstaetten" id="nav-werkstaetten" style="display:none"><span class="nav-ico">🔧</span><span><b>Werkst&auml;tten</b><small>Servicepartner anlegen &amp; bearbeiten</small></span></button>
     <button type="button" class="nav-item" data-nav="cases"><span class="nav-ico">📍</span><span><b>Fall&uuml;bersicht</b><small>Alle F&auml;lle auf der Karte</small></span></button>
     <button type="button" class="nav-item" data-nav="tour"><span class="nav-ico">🚐</span><span><b>Tourenplaner</b><small>Route f&uuml;r mehrere Adressen</small></span></button>
