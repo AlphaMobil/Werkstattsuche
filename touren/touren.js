@@ -786,7 +786,7 @@
     $('tp-tech-btn').addEventListener('click', technikerLink);
     $('tp-copy-btn').addEventListener('click', function () {
       var b = $('tp-copy-btn'), t = routeText();
-      var ok = function () { b.textContent = '✓ Kopiert'; setTimeout(function () { b.textContent = '📋 Liste kopieren'; }, 1600); };
+      var ok = function () { b.textContent = '✓ Kopiert'; setTimeout(function () { b.textContent = 'Liste kopieren'; }, 1600); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () {}); 
     });
     ['tp-start-time', 'tp-dauer', 'tp-return'].forEach(function (id) {

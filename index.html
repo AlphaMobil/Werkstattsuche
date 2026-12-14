@@ -2323,9 +2323,9 @@
         <img src="https://www.alpha-mobil.com/bilder/intern/shoplogo/alpha-mobil_logo_white.png" alt="Alpha-Mobil" />
         <span class="brand-sep" aria-hidden="true"></span><span class="brand-title">Einsatzleitstelle</span>
       </a>
-      <button class="header-btn" id="dashboard-btn" type="button">📊 Dashboard</button>
-      <button class="header-btn" id="view-toggle-btn" type="button">📍 Fallübersicht</button>
-      <button class="header-btn" id="tour-planner-btn-header" type="button">🗺️ Tourenplaner</button>
+      <button class="header-btn" id="dashboard-btn" type="button">Dashboard</button>
+      <button class="header-btn" id="view-toggle-btn" type="button">Fallübersicht</button>
+      <button class="header-btn" id="tour-planner-btn-header" type="button">Tourenplaner</button>
       <div id="map-status">Kartendaten werden geladen&hellip;</div>
     </header>
 
@@ -2333,7 +2333,7 @@
       <div class="console-inner">
         <div class="console-label">Kunden-PLZ pr&uuml;fen</div>
         <div class="console-row">
-          <button class="tour-planner-btn" id="tour-planner-btn" type="button">🗺️ Tourenplaner</button>
+          <button class="tour-planner-btn" id="tour-planner-btn" type="button">Tourenplaner</button>
           <div id="plz-input-wrap" style="position:relative; flex: 0 1 260px;">
             <input type="text" id="plz-input" placeholder="00000" maxlength="5" inputmode="numeric" />
             <button id="plz-clear-btn" type="button" aria-label="PLZ löschen" style="display:none;">&times;</button>
@@ -2341,7 +2341,7 @@
         </div>
         <div id="werkstatt-progress"></div>
 
-        <button id="settings-toggle-btn" type="button">⚙️ Einstellungen</button>
+        <button id="settings-toggle-btn" type="button">Einstellungen</button>
         <div id="settings-panel" style="display:none;">
           <button class="settings-link-btn" id="werkstatt-reset-btn" type="button">Fehlgeschlagene Eintr&auml;ge erneut laden</button>
           <button class="settings-link-btn" id="werkstatt-crm-btn" type="button" style="display:none">Werkst&auml;tten im Admin-Bereich bearbeiten</button>
@@ -2502,7 +2502,7 @@
             <div class="dash-seg" role="group">
               <button type="button" class="dash-seg-btn active" data-scope="all">Alle (Team)</button>
               <button type="button" class="dash-seg-btn" data-scope="mine">Meine</button>
-              <button type="button" class="dash-seg-btn" data-scope="private">&#128274; Privat</button>
+              <button type="button" class="dash-seg-btn" data-scope="private">Privat</button>
             </div>
             <select id="dash-todo-person"></select>
             <label class="dash-check"><input type="checkbox" id="dash-todo-showdone" /> Erledigte zeigen</label>
@@ -2566,8 +2566,8 @@
           <textarea id="dash-todo-text" rows="3" placeholder="z.&nbsp;B. Kunde zur&uuml;ckrufen, Ersatzteil bestellen &hellip;"></textarea>
           <span class="dash-field-label">Sichtbar f&uuml;r</span>
           <div class="dash-prio-pick" role="radiogroup" aria-label="Sichtbarkeit">
-            <label class="dash-prio-opt"><input type="radio" name="dash-todo-vis" value="team" checked /> &#128101; Team (alle)</label>
-            <label class="dash-prio-opt dash-vis-opt-private" id="dash-todo-vis-private-label"><input type="radio" name="dash-todo-vis" value="private" /> &#128274; Privat (nur ich)</label>
+            <label class="dash-prio-opt"><input type="radio" name="dash-todo-vis" value="team" checked /> Team (alle)</label>
+            <label class="dash-prio-opt dash-vis-opt-private" id="dash-todo-vis-private-label"><input type="radio" name="dash-todo-vis" value="private" /> Privat (nur ich)</label>
           </div>
           <div id="dash-todo-vis-hint" class="dash-tr-hint" style="display:none;"></div>
           <span class="dash-field-label">Priorit&auml;t</span>
@@ -2663,7 +2663,7 @@
   <div id="settings-modal" class="dash-dialog-backdrop" style="display:none;">
     <div class="dash-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
       <div class="dash-dialog-head">
-        <div id="settings-modal-title" class="dash-panel-title" style="margin:0;">⚙️ Einstellungen</div>
+        <div id="settings-modal-title" class="dash-panel-title" style="margin:0;">Einstellungen</div>
         <button type="button" class="tp-close" id="settings-modal-close" aria-label="Schlie&szlig;en">&times;</button>
       </div>
       <div id="settings-modal-body"></div>
@@ -2751,10 +2751,10 @@
         <div class="tp-total" id="tp-total"></div>
         <a class="tp-gmaps-btn" id="tp-gmaps-link" href="#" target="_blank" rel="noopener">Route in Google Maps &ouml;ffnen &amp; navigieren</a>
         <div class="tp-export-row">
-          <button class="tp-export-btn" id="tp-copy-btn" type="button">&#128203; Liste kopieren</button>
-          <button class="tp-export-btn" id="tp-pdf-btn" type="button">&#128424;&#65039; Als PDF / drucken</button>
-          <a class="tp-export-btn" id="tp-whatsapp-link" href="#" target="_blank" rel="noopener">&#128172; Per WhatsApp teilen</a>
-          <button class="tp-export-btn" id="tp-tech-btn" type="button">&#128241; Techniker-Link kopieren</button>
+          <button class="tp-export-btn" id="tp-copy-btn" type="button">Liste kopieren</button>
+          <button class="tp-export-btn" id="tp-pdf-btn" type="button">Als PDF / drucken</button>
+          <a class="tp-export-btn" id="tp-whatsapp-link" href="#" target="_blank" rel="noopener">Per WhatsApp teilen</a>
+          <button class="tp-export-btn" id="tp-tech-btn" type="button">Techniker-Link kopieren</button>
         </div>
         <div class="tp-near" id="tp-near"></div>
       </div>
@@ -4491,7 +4491,7 @@
     shown.forEach(function(item) {
       var phoneDigits = (item.w.phone || '').replace(/[^\d+]/g, '');
       var phoneHtml = item.w.phone
-        ? '<a class="wc-phone" href="tel:' + phoneDigits + '"><span>&#9742;</span>' + item.w.phone + '</a>'
+        ? '<a class="wc-phone" href="tel:' + phoneDigits + '"><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2"/></svg></span>' + item.w.phone + '</a>'
         : '<span class="wc-phone-empty">keine Nummer hinterlegt</span>';
       var copyText = item.w.name + '\n' + item.w.street + '\n' + item.w.plz + ' ' + item.w.city +
         (item.w.phone ? '\n' + item.w.phone : '') + (item.w.mobile ? '\n' + item.w.mobile : '') + (item.w.email ? '\n' + item.w.email : '');
@@ -4508,8 +4508,8 @@
         (item.w.contact ? '<div class="wc-addr">' + escapeAttr(item.w.contact) + '</div>' : '') +
         '<div class="wc-addr">' + item.w.street + '<br>' + item.w.plz + ' ' + item.w.city + '</div>' +
         phoneHtml +
-        (item.w.mobile ? '<a class="wc-phone" href="tel:' + item.w.mobile.replace(/[^\d+]/g, '') + '"><span>&#128241;</span>' + escapeAttr(item.w.mobile) + '</a>' : '') +
-        (item.w.email ? '<a class="wc-phone" href="mailto:' + escapeAttr(item.w.email) + '"><span>&#9993;</span>' + escapeAttr(item.w.email) + '</a>' : '') +
+        (item.w.mobile ? '<a class="wc-phone" href="tel:' + item.w.mobile.replace(/[^\d+]/g, '') + '"><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2"/></svg></span>' + escapeAttr(item.w.mobile) + '</a>' : '') +
+        (item.w.email ? '<a class="wc-phone" href="mailto:' + escapeAttr(item.w.email) + '"><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>' + escapeAttr(item.w.email) + '</a>' : '') +
         '</div>';
       L.marker([item.coord.lat, item.coord.lon], { icon: pinIcon })
         .addTo(werkstattPinLayer)
@@ -4612,7 +4612,7 @@
     var trelloConfigured = (typeof getTrelloConfig === 'function') && getTrelloConfig().token;
     if (trelloConfigured) {
       cardsHtml += '<div class="overlay-card trello-radius-card" id="trello-radius-card">' +
-        '<div class="oc-title" style="font-size:15px;">🗂️ Trello &middot; Umkreis 50&nbsp;km</div>' +
+        '<div class="oc-title" style="font-size:15px;">Trello &middot; Umkreis 50&nbsp;km</div>' +
         '<div class="oc-sub" id="trello-radius-body">wird gepr&uuml;ft&hellip;</div>' +
       '</div>';
     }
@@ -5013,8 +5013,8 @@
     currentView = 'plz';
     document.body.classList.remove('view-cases');
     document.body.classList.remove('view-dashboard');
-    viewToggleBtn.textContent = '📍 Fallübersicht';
-    if (dashboardBtn) dashboardBtn.textContent = '📊 Dashboard';
+    viewToggleBtn.textContent = 'Fallübersicht';
+    if (dashboardBtn) dashboardBtn.textContent = 'Dashboard';
     initMapIfNeeded();
     setTimeout(function() { if (map) map.invalidateSize(); }, 50);
     updateNavActive();
@@ -5040,8 +5040,8 @@
     currentView = 'dashboard';
     document.body.classList.remove('view-cases');
     document.body.classList.add('view-dashboard');
-    viewToggleBtn.textContent = '📍 Fallübersicht';
-    if (dashboardBtn) dashboardBtn.textContent = '🗺️ Zur PLZ-Karte';
+    viewToggleBtn.textContent = 'Fallübersicht';
+    if (dashboardBtn) dashboardBtn.textContent = 'Zur PLZ-Karte';
     if (msConfigured()) getMsal().catch(function() {});
     renderDashboard();
     renderCasePins();
@@ -5132,7 +5132,7 @@
     var items = [];
 
     if (darfAnsicht('settings')) items.push({
-      key: 'rechte', icon: '👥', title: 'Nutzer & Rechte',
+      key: 'rechte', icon: '', title: 'Nutzer & Rechte',
       state: rechteInfo ? 'ok' : 'warn', label: rechteInfo ? rechteInfo.nutzer + ' Nutzer' : 'Wird geladen …',
       rows: rechteInfo ? [
         ['Nutzer mit Zugang', String(rechteInfo.nutzer)],
@@ -5144,7 +5144,7 @@
     });
 
     items.push({
-      key: 'trello-read', icon: '🗂️', title: 'Trello – Boards lesen',
+      key: 'trello-read', icon: '', title: 'Trello – Boards lesen',
       state: cfg && cfg.token ? (trelloLastFetch ? 'ok' : 'warn') : 'err',
       label: cfg && cfg.token ? (trelloLastFetch ? 'Verbunden' : 'Noch nicht geladen') : 'Mit Trello verbinden',
       rows: [
@@ -5165,7 +5165,7 @@
 
     var tName = trelloUserName();
     items.push({
-      key: 'trello-user', icon: '👤', title: 'Trello – deine Anmeldung',
+      key: 'trello-user', icon: '', title: 'Trello – deine Anmeldung',
       state: trelloUserToken() ? 'ok' : 'warn',
       label: trelloUserToken() ? 'Verbunden' : 'Nicht verbunden',
       rows: [
@@ -5194,7 +5194,7 @@
     }
     if (provider && mailError) mailRows.push(['Meldung', mailError]);
     if (false) items.push({ // E-Mail-Postfach ausgeblendet (Nick 14.12.: wird nicht benötigt)
-      key: 'mail', icon: '✉️', title: 'E-Mail-Postfach',
+      key: 'mail', icon: '', title: 'E-Mail-Postfach',
       state: mailState, label: mailLabel, rows: mailRows,
       actions: provider ? [{ id: 'mail-dashboard', label: 'Im Dashboard öffnen' }, { id: 'mail-disconnect', label: 'Trennen', subtle: true }] : [],
       extra: provider ? '' : '<div class="set-inline">' +
@@ -5217,7 +5217,7 @@
     });
 
     items.push({
-      key: 'todo', icon: '☑️', title: 'To-do-Liste (Google Sheet)',
+      key: 'todo', icon: '', title: 'To-do-Liste (Google Sheet)',
       state: getTodoUrl() ? (todoError ? 'err' : (todoLoaded ? 'ok' : 'warn')) : 'warn',
       label: getTodoUrl() ? (todoError ? 'Fehler' : (todoLoaded ? 'Verbunden' : 'Noch nicht geladen')) : 'Nicht verbunden',
       rows: [
@@ -5236,7 +5236,7 @@
 
     var shUrl = getSharedSheetUrl();
     items.push({
-      key: 'plz-sheet', icon: '🧭', title: 'Geteilte PLZ-Zuordnung (Google Sheet)',
+      key: 'plz-sheet', icon: '', title: 'Geteilte PLZ-Zuordnung (Google Sheet)',
       state: shUrl ? 'ok' : 'warn', label: shUrl ? 'Eingerichtet' : 'Nur lokal',
       rows: [
         ['Quelle', shUrl ? (isCustomSharedSheetUrl() ? 'eigene URL (nur dieser Browser)' : 'voreingestellt für alle') : 'Umverteilungen bleiben nur in diesem Browser'],
@@ -5252,7 +5252,7 @@
 
     var src = getSourceUrl();
     items.push({
-      key: 'werkstatt', icon: '🔧', title: 'Werkstätten-Daten',
+      key: 'werkstatt', icon: '', title: 'Werkstätten-Daten',
       state: werkstattNeedsLogin ? 'err' : (wFail > 0 ? 'warn' : (wTotal && wDone >= wTotal ? 'ok' : 'warn')),
       label: werkstattNeedsLogin ? 'CRM-Anmeldung fehlt' : (wDone >= wTotal ? (wFail > 0 ? wFail + ' nicht geortet' : 'Vollständig') : 'Wird aufgebaut'),
       rows: [
@@ -5270,7 +5270,7 @@
     });
 
     items.push({
-      key: 'maps', icon: '🗺️', title: 'Karten & Ortung',
+      key: 'maps', icon: '', title: 'Karten & Ortung',
       state: geoLayer && coordsCount ? 'ok' : 'warn',
       label: geoLayer && coordsCount ? 'Bereit' : 'Teilweise',
       rows: [
@@ -5284,7 +5284,7 @@
 
     var me = myName();
     items.push({
-      key: 'profile', icon: '🙋', title: 'Du & dein Team',
+      key: 'profile', icon: '', title: 'Du & dein Team',
       state: me ? 'ok' : 'warn', label: me ? 'Erkannt' : 'Unbekannt',
       rows: [
         ['Dein Name', me ? me + (trelloUserName() ? ' (über Trello)' : '') : '–'],
@@ -5296,7 +5296,7 @@
     });
 
     items.push({
-      key: 'app', icon: '📱', title: 'App & Zwischenspeicher',
+      key: 'app', icon: '', title: 'App & Zwischenspeicher',
       state: 'ok', label: ('serviceWorker' in navigator) && navigator.serviceWorker.controller ? 'Als App aktiv' : 'Im Browser',
       rows: [
         ['Installierbar', 'serviceWorker' in navigator ? 'ja (über „App installieren“ im Browser)' : 'nein'],
@@ -5847,7 +5847,7 @@
         '<td data-l="Liste">' + escHtml(c.listName) + '</td>' +
         '<td class="dash-td-muted" data-l="Board">' + escHtml(c.boardName) + '</td>' +
         '<td data-l="Partner">' + (pColor ? '<span class="dash-pdot" style="background:' + pColor + '"></span>' : '') + escHtml(partner) + (c.plz ? '<div class="dash-td-muted">PLZ ' + c.plz + '</div>' : '') + '</td>' +
-        '<td data-l="Im System" class="dash-td-nowrap' + ageCls + '" title="' + (created ? 'erstellt am ' + fmtDate(new Date(created).toISOString()) : '') + '">' + fmtAge(cardAgeDays(c)) + (isAgeOverdue(c) ? ' ⚠' : '') + '</td>' +
+        '<td data-l="Im System" class="dash-td-nowrap' + ageCls + '" title="' + (created ? 'erstellt am ' + fmtDate(new Date(created).toISOString()) : '') + '">' + fmtAge(cardAgeDays(c)) + (isAgeOverdue(c) ? ' ' : '') + '</td>' +
         '<td data-l="Fällig" class="dash-td-nowrap' + dueCls + '">' + (c.due ? fmtDate(c.due) + (c.dueComplete ? ' ✓' : '') : '–') + '</td>' +
         '<td data-l="Letzte Aktivität" class="dash-td-nowrap' + staleCls + '">' + relTime(c.lastActivity) + '</td>' +
       '</tr>';
@@ -6035,7 +6035,7 @@
     } else if (!mailData) {
       body.innerHTML = '<div class="dash-empty">E-Mails werden geladen…</div>';
     } else if (!mailData.threads.length) {
-      body.innerHTML = '<div class="dash-empty">Keine offenen E-Mails. 🎉</div>';
+      body.innerHTML = '<div class="dash-empty">Keine offenen E-Mails. </div>';
     } else {
       body.innerHTML = mailData.threads.map(function(t) {
         var link = t.link || ('https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(t.id));
@@ -6155,7 +6155,7 @@
     if (!open.length) return '';
     var who = open.map(function(t) { return displayName(t.owner) || '?'; }).filter(function(v, i, a) { return a.indexOf(v) === i; }).join(', ');
     var hasHigh = open.some(function(t) { return prioOf(t) === 'high'; });
-    return '<span class="dash-todo-badge' + (hasHigh ? ' dash-todo-badge-high' : '') + '" title="' + escHtml(open.map(function(t) { return '• ' + t.text + ' (' + (t.owner || '?') + ')'; }).join('\n')) + '">☑ ' + open.length + ' To-do' + (open.length > 1 ? 's' : '') + ' · ' + escHtml(who) + '</span>';
+    return '<span class="dash-todo-badge' + (hasHigh ? ' dash-todo-badge-high' : '') + '" title="' + escHtml(open.map(function(t) { return '• ' + t.text + ' (' + (t.owner || '?') + ')'; }).join('\n')) + '">' + open.length + ' To-do' + (open.length > 1 ? 's' : '') + ' · ' + escHtml(who) + '</span>';
   }
   function todoAddBtnHtml(type, id, title, url) {
     if (!getTodoUrl()) return '';
@@ -6313,7 +6313,7 @@
     if (todoError && !todoLoaded) { list.innerHTML = '<div class="dash-error">' + escHtml(todoError) + '</div>'; return; }
     if (!todoLoaded) { list.innerHTML = '<div class="dash-empty">To-dos werden geladen…</div>'; return; }
     if (!rows.length && todoScope === 'private') {
-      list.innerHTML = '<div class="dash-empty">' + (trelloUserName() ? 'Keine privaten To-dos. Beim Anlegen „🔒 Privat“ wählen – dann siehst nur du das Ticket.' : 'Private To-dos gibt es mit Trello-Verbindung (Button über der Kartentabelle).') + '</div>';
+      list.innerHTML = '<div class="dash-empty">' + (trelloUserName() ? 'Keine privaten To-dos. Beim Anlegen „Privat“ wählen – dann siehst nur du das Ticket.' : 'Private To-dos gibt es mit Trello-Verbindung (Button über der Kartentabelle).') + '</div>';
       return;
     }
     if (!rows.length) {
@@ -6329,11 +6329,11 @@
       var ref = '';
       if (t.refType === 'card' || t.refType === 'mail') {
         ref = '<a class="tk-ref" href="' + escHtml(t.refUrl || '#') + '" target="_blank" rel="noopener" title="' + escHtml(t.refTitle || '') + '">' +
-          (t.refType === 'card' ? '🗂️ ' : '✉️ ') + escHtml(t.refTitle || '') + '</a>';
+          (t.refType === 'card' ? '' : '') + escHtml(t.refTitle || '') + '</a>';
       }
       var overdue = t.due && !t.done && t.due < today;
       var chips = [];
-      if (t.due) chips.push('<span class="tk-chip' + (overdue ? ' tk-chip-alert' : '') + '">' + (overdue ? '⚠ ' : '') + 'bis ' + fmtDate(t.due) + '</span>');
+      if (t.due) chips.push('<span class="tk-chip' + (overdue ? ' tk-chip-alert' : '') + '">' + (overdue ? '' : '') + 'bis ' + fmtDate(t.due) + '</span>');
       chips.push('<span class="tk-chip tk-chip-muted">erstellt ' + relTime(t.createdAt) + (t.createdBy && !sameName(t.createdBy, t.owner) ? ' von ' + escHtml(displayName(t.createdBy)) : '') + '</span>');
       if (t.done) chips.push('<span class="tk-chip tk-chip-muted">✓ erledigt ' + relTime(t.doneAt) + (t.doneBy ? ' von ' + escHtml(displayName(t.doneBy)) : '') + '</span>');
       var owner = displayName(t.owner) || '–';
@@ -6345,7 +6345,7 @@
       return '<article class="dash-ticket tk-' + prio + (priv ? ' tk-private' : ' tk-team') + (t.done ? ' tk-done' : '') + (overdue ? ' tk-overdue' : '') + '">' +
         '<div class="tk-head">' +
           '<span class="tk-prio">' + PRIO_ICON[prio] + ' ' + PRIO_LABEL[prio] + '</span>' +
-          '<span class="tk-vis">' + (priv ? '🔒 Privat' : '👥 Team') + '</span>' +
+          '<span class="tk-vis">' + (priv ? 'Privat' : 'Team') + '</span>' +
           '<span class="tk-id">#' + escHtml(String(t.id || '').replace(/-/g, '').slice(0, 5).toUpperCase()) + '</span>' +
           '<button type="button" class="dash-todo-del" data-id="' + escHtml(t.id) + '" title="Löschen" aria-label="Löschen">&times;</button>' +
         '</div>' +
@@ -6370,7 +6370,7 @@
     if (!myName()) getDispatchUserName(); // fragt einmalig nach dem eigenen Namen
     todoDialogRef = ref || null;
     var refEl = document.getElementById('dash-todo-ref');
-    refEl.innerHTML = ref ? (ref.type === 'card' ? '🗂️ Karte: ' : '✉️ E-Mail: ') + escHtml(ref.title) : 'Freies To-do (ohne Karte/E-Mail)';
+    refEl.innerHTML = ref ? (ref.type === 'card' ? 'Karte: ' : 'E-Mail: ') + escHtml(ref.title) : 'Freies To-do (ohne Karte/E-Mail)';
     document.getElementById('dash-todo-text').value = '';
     // Dropdown mit dem Team füllen und dich selbst vorauswählen
     var ownerSel = document.getElementById('dash-todo-owner');
@@ -6635,7 +6635,7 @@
 
   function trelloCardBtnsHtml(c) {
     if (!trelloUserToken()) return '';
-    return '<button type="button" class="dash-tr-btn" data-tr="comment" data-card="' + escHtml(c.id) + '">💬 Kommentar</button>' +
+    return '<button type="button" class="dash-tr-btn" data-tr="comment" data-card="' + escHtml(c.id) + '">Kommentar</button>' +
       (c.boardId && trelloBoardLists[c.boardId] ? '<button type="button" class="dash-tr-btn" data-tr="move" data-card="' + escHtml(c.id) + '">↪ Verschieben</button>' : '');
   }
   function trelloMailBtnHtml(t, link) {
@@ -6749,7 +6749,7 @@
     if (action === 'comment') {
       title.textContent = 'Kommentar in Trello';
       save.textContent = 'Kommentar senden';
-      body.innerHTML = '<div class="dash-todo-ref-preview">🗂️ ' + escHtml(ref.name) + '</div>' +
+      body.innerHTML = '<div class="dash-todo-ref-preview">' + escHtml(ref.name) + '</div>' +
         '<label class="dash-field-label" for="dash-tr-text">Kommentar</label>' +
         '<div class="dash-mention-wrap"><textarea id="dash-tr-text" rows="4" placeholder="z.&nbsp;B. @lisa Kunde erreicht, Termin für Donnerstag vereinbart"></textarea><div id="dash-mention-pop" class="dash-mention-pop" style="display:none;"></div></div>' +
         mentionChipsHtml(ref.boardId) +
@@ -6758,7 +6758,7 @@
     } else if (action === 'move') {
       title.textContent = 'Karte verschieben';
       save.textContent = 'Verschieben';
-      body.innerHTML = '<div class="dash-todo-ref-preview">🗂️ ' + escHtml(ref.name) + '</div>' +
+      body.innerHTML = '<div class="dash-todo-ref-preview">' + escHtml(ref.name) + '</div>' +
         '<div class="dash-tr-hint">Aktuell in: <b>' + escHtml(ref.listName) + '</b> (' + escHtml(ref.boardName) + ')</div>' +
         '<label class="dash-field-label" for="dash-tr-list">Neue Liste</label>' +
         '<select id="dash-tr-list">' + listOptions(ref.boardId, null, ref.idList) + '</select>' +
@@ -6775,7 +6775,7 @@
       var boardId = trelloBoardLists[last.boardId] ? last.boardId : boardIds[0];
       var desc = 'Aus E-Mail von ' + (ref.from || '–') + ' (' + fmtDate(ref.date) + ')' +
         (ref.snippet ? '\n\n> ' + ref.snippet : '') + (ref.link ? '\n\nE-Mail öffnen: ' + ref.link : '');
-      body.innerHTML = '<div class="dash-todo-ref-preview">✉️ ' + escHtml((ref.from ? ref.from + ': ' : '') + (ref.subject || '')) + '</div>' +
+      body.innerHTML = '<div class="dash-todo-ref-preview">' + escHtml((ref.from ? ref.from + ': ' : '') + (ref.subject || '')) + '</div>' +
         '<div class="dash-dialog-row">' +
           '<div><label class="dash-field-label" for="dash-tr-board">Board</label><select id="dash-tr-board">' +
             boardIds.map(function(id) { return '<option value="' + escHtml(id) + '"' + (id === boardId ? ' selected' : '') + '>' + escHtml(trelloBoardLists[id].name) + '</option>'; }).join('') +
