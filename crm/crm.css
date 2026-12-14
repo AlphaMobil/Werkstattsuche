@@ -218,3 +218,4 @@ body.view-wiedervorlagen .console, body.view-wiedervorlagen #map-wrap, body.view
 
 .qa-btns .qa-vorlage { background: #8a74c9; }
 .qa-btns [hidden] { display: none !important; }
+.qa-btns[hidden] { display: none !important; }
