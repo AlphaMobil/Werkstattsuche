@@ -198,7 +198,7 @@
         }).join('') || '<div class="dash-empty">Alle offenen Karten haben ein Kundenkonto.</div>';
       });
     }
-    var base = sb.from('customer_overview').select('id,kunden_nr,name,firma,plz,ort,faelle,offen,letzte_aktivitaet').order('letzte_aktivitaet', { ascending: false, nullsFirst: false }).limit(150);
+    var base = sb.from('customer_overview').select('id,kunden_nr,name,firma,plz,ort,faelle,offen,letzte_aktivitaet', { count: 'exact' }).order('letzte_aktivitaet', { ascending: false, nullsFirst: false }).limit(150);
     if (state.filter === 'offen') base = base.gt('offen', 0);
     var finIds = Promise.resolve(null);
     if (q) {
@@ -207,7 +207,7 @@
     }
     Promise.all([base, finIds]).then(function (r) {
       if (r[0].error) { list.innerHTML = '<div class="dash-error">' + esc(r[0].error.message) + '</div>'; return; }
-      var rows = r[0].data || [], extra = (r[1] || []).filter(function (id) { return !rows.some(function (x) { return x.id === id; }); });
+      var gesamt = r[0].count, rows = r[0].data || [], extra = (r[1] || []).filter(function (id) { return !rows.some(function (x) { return x.id === id; }); });
       var more = extra.length ? sb.from('customer_overview').select('id,kunden_nr,name,firma,plz,ort,faelle,offen,letzte_aktivitaet').in('id', extra) : Promise.resolve({ data: [] });
       return more.then(function (m) {
         rows = (m.data || []).concat(rows);
@@ -219,7 +219,8 @@
           var fz = {}, ue = {};
           (x[0].data || []).forEach(function (v) { if (v.modell && !fz[v.customer_id]) fz[v.customer_id] = v.modell; });
           (x[1].data || []).forEach(function (c) { if (fallUeber(c)) ue[c.customer_id] = 1; });
-          if (lc) lc.textContent = rows.length + (rows.length >= 150 ? '+' : '') + (q ? ' Treffer' : ' Kunden') + ' · zuletzt aktiv zuerst';
+          var n = Math.max(gesamt || 0, rows.length);
+          if (lc) lc.textContent = nf(n) + (q ? ' Treffer' : (state.filter === 'offen' ? ' Kunden mit offenem Fall' : ' Kunden')) + (n > rows.length ? ' · die ' + rows.length + ' zuletzt aktiven' : ' · zuletzt aktiv zuerst');
           list.innerHTML = rows.map(function (k) {
             var pill = ue[k.id] ? '<span class="crm-badge red">überfällig</span>' : k.offen ? '<span class="crm-badge blue">' + k.offen + ' offen</span>' : '<span class="crm-badge">' + k.faelle + (k.faelle === 1 ? ' Fall' : ' Fälle') + '</span>';
             return '<button type="button" class="crm-item crm-row' + (k.id === state.sel ? ' on' : '') + '" data-cust="' + k.id + '"><b>' + esc(k.name || k.firma || 'Ohne Namen') + '</b><time>' + esc(rel(k.letzte_aktivitaet)) + '</time><span>' +
