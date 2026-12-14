@@ -814,19 +814,21 @@
   // Seite und Schreiben nur mit Recht „Werkstätten“ (Admin-Bereich); die Datenbank prüft dasselbe
   // (supabase/migrations/010_rechte.sql). Lesen für die Werkstattsuche: Recht „PLZ-Karte“.
   function istWerkstattAdmin() { return hatRecht('werkstaetten'); }
+  // Werkstätten sind eine „App“ im Admin-Bereich: Unterseite mit Zurück-Knopf statt eigenem Menüpunkt
+  var ZURUECK_ADMIN = '<button type="button" class="dash-link-btn cw-back" onclick="window.zurueckZumAdmin && window.zurueckZumAdmin()">← Admin-Bereich</button>';
   function renderWerkstaetten() {
     current = 'werkstaetten';
-    needLogin('crm-werkstaetten', 'Werkstätten', 'CRM').then(function (ok) {
+    needLogin('crm-werkstaetten', 'Werkstätten', ZURUECK_ADMIN).then(function (ok) {
       if (!ok) return false;
       return istWerkstattAdmin().then(function (admin) {
         if (admin) return true;
-        shell('crm-werkstaetten', 'Werkstätten', 'CRM', '<div class="dash-panel crm-login"><div class="dash-panel-title">Kein Zugriff</div><p class="dash-hint">Für deine E-Mail ist die Werkstätten-Verwaltung nicht freigeschaltet. Freigaben vergibt der Admin im Admin-Bereich.</p></div>');
+        shell('crm-werkstaetten', 'Werkstätten', ZURUECK_ADMIN, '<div class="dash-panel crm-login"><div class="dash-panel-title">Kein Zugriff</div><p class="dash-hint">Für deine E-Mail ist die Werkstätten-Verwaltung nicht freigeschaltet. Freigaben vergibt der Admin im Admin-Bereich.</p></div>');
         userLine('crm-werkstaetten');
         return false;
       });
     }).then(function (ok) {
       if (!ok) return;
-      shell('crm-werkstaetten', 'Werkstätten', 'CRM',
+      shell('crm-werkstaetten', 'Werkstätten', ZURUECK_ADMIN,
         '<p class="dash-hint">Das Servicepartner-Netz für die Werkstattsuche auf der PLZ-Karte. Änderungen gelten sofort für alle. Beim Speichern wird der Standort aus der Adresse ermittelt.</p>' +
         '<div class="crm-toolbar"><input type="search" class="crm-input" id="cw-q" placeholder="Name, Nummer, PLZ, Ort, Telefon oder E-Mail" value="' + esc(ws.q) + '">' +
         '<div class="crm-tabs" id="cw-tabs"></div><button type="button" class="dash-btn" id="cw-new">+ Werkstatt</button></div>' +

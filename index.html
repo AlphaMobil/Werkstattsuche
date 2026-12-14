@@ -2355,6 +2355,7 @@
     <section id="crm-customers" class="crm-view"></section>
     <section id="crm-kanban" class="crm-view"></section>
     <section id="crm-wiedervorlagen" class="crm-view"></section>
+    <section id="crm-werkstaetten" class="crm-view"></section>
 
     <!-- Einstellungsseite: Übersicht aller Verbindungen -->
     <section id="settings-page">
@@ -2371,9 +2372,9 @@
           </div>
         </div>
         <!-- Nutzer & Rechte pro E-Mail (crm/crm.js renderRechte, Tabelle crm_rechte) -->
+        <!-- Apps im Admin-Bereich: Kachel öffnet die Unterseite (z. B. Werkstätten, crm/crm.js renderWerkstaetten) -->
+        <div id="admin-apps" class="admin-apps"></div>
         <div id="admin-rechte" style="margin-bottom:16px"></div>
-        <!-- Werkstätten-Verwaltung (crm/crm.js renderWerkstaetten), nur mit Recht „Werkstätten“ -->
-        <section id="crm-werkstaetten" class="admin-werkstaetten" hidden></section>
         <div id="set-cards" class="set-cards"></div>
 
         <div class="dash-panel set-advanced">
@@ -4814,9 +4815,21 @@
 
   // Werkstätten werden im Admin-Bereich gepflegt (kein eigener Menüpunkt mehr)
   function openWerkstattVerwaltung() {
-    if (!darfAnsicht('settings') || !darfAnsicht('werkstaetten')) return;
-    switchToSettingsView();
-    setTimeout(function() { var el = document.getElementById('crm-werkstaetten'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100);
+    if (!darfAnsicht('werkstaetten')) return;
+    switchToCrmView('werkstaetten');
+    currentView = 'werkstaetten'; updateNavActive();
+    var nav = document.querySelector('#nav-drawer [data-nav="settings"]'); if (nav) nav.classList.add('active');
+  }
+  window.zurueckZumAdmin = function() { if (darfAnsicht('settings')) switchToSettingsView(); };
+  // Kacheln der Apps im Admin-Bereich
+  function renderAdminApps() {
+    var el = document.getElementById('admin-apps'); if (!el) return;
+    var apps = [];
+    if (darfAnsicht('werkstaetten')) apps.push({ id: 'werkstaetten', ico: '🔧', titel: 'Werkstätten', text: 'Servicepartner anlegen & bearbeiten', zahl: werkstaetten && werkstaetten.length ? werkstaetten.length.toLocaleString('de-DE') + ' Werkstätten' : '' });
+    el.innerHTML = apps.length ? '<div class="dash-panel-title" style="margin:0 0 8px">Apps</div><div class="admin-app-grid">' + apps.map(function(a) {
+      return '<button type="button" class="admin-app" data-app="' + a.id + '"><span class="admin-app-ico">' + a.ico + '</span><span><b>' + escHtml(a.titel) + '</b><small>' + escHtml(a.text) + '</small>' + (a.zahl ? '<em>' + escHtml(a.zahl) + '</em>' : '') + '</span></button>';
+    }).join('') + '</div>' : '';
+    el.onclick = function(e) { var b = e.target.closest('[data-app]'); if (b && b.getAttribute('data-app') === 'werkstaetten') openWerkstattVerwaltung(); };
   }
   function switchToSettingsView() {
     currentView = 'settings';
@@ -4830,8 +4843,7 @@
     }
     renderSettingsPage();
     if (window.AMCRM && window.AMCRM.renderRechte) window.AMCRM.renderRechte('admin-rechte');
-    var cw = document.getElementById('crm-werkstaetten');
-    if (cw) { cw.hidden = !darfAnsicht('werkstaetten'); if (!cw.hidden && window.AMCRM) window.AMCRM.show('werkstaetten'); }
+    renderAdminApps();
     updateNavActive();
     document.getElementById('settings-page').scrollTop = 0;
   }
