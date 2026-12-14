@@ -233,3 +233,10 @@ body.view-wiedervorlagen .console, body.view-wiedervorlagen #map-wrap, body.view
 .ar-tab tr.ar-std td:not(:first-child) input { opacity: .6; }
 .ar-tab tbody tr:first-child { background: var(--bg-soft, #f4f6f9); }
 .ar-tab td:first-child { min-width: 230px; }
+
+/* Werkstätten im Admin-Bereich (kein eigener Menüpunkt mehr) */
+.admin-werkstaetten { margin: 0 0 16px; }
+.admin-werkstaetten[hidden] { display: none; }
+.admin-werkstaetten > .dash-inner { padding: 0; }
+.admin-werkstaetten .dash-head { margin-bottom: 8px; }
+.admin-werkstaetten .dash-title { font-size: 18px; }

@@ -2100,7 +2100,7 @@
         <button id="settings-toggle-btn" type="button">⚙️ Einstellungen</button>
         <div id="settings-panel" style="display:none;">
           <button class="settings-link-btn" id="werkstatt-reset-btn" type="button">Fehlgeschlagene Eintr&auml;ge erneut laden</button>
-          <button class="settings-link-btn" id="werkstatt-crm-btn" type="button" style="display:none">Werkst&auml;tten im CRM bearbeiten</button>
+          <button class="settings-link-btn" id="werkstatt-crm-btn" type="button" style="display:none">Werkst&auml;tten im Admin-Bereich bearbeiten</button>
           <button class="settings-link-btn" id="werkstatt-reload-btn" type="button">Werkst&auml;tten neu laden</button>
           <div id="werkstatt-update-status"></div>
           <button class="settings-link-btn" id="trello-toggle" type="button">Trello-Zugang f&uuml;r Boards (Lesen) &auml;ndern</button>
@@ -2354,7 +2354,6 @@
     <!-- CRM: Kundenkonten aus Trello-Karten und Kanban für interne Arbeiten (crm/crm.js, Daten in Supabase) -->
     <section id="crm-customers" class="crm-view"></section>
     <section id="crm-kanban" class="crm-view"></section>
-    <section id="crm-werkstaetten" class="crm-view"></section>
     <section id="crm-wiedervorlagen" class="crm-view"></section>
 
     <!-- Einstellungsseite: Übersicht aller Verbindungen -->
@@ -2373,6 +2372,8 @@
         </div>
         <!-- Nutzer & Rechte pro E-Mail (crm/crm.js renderRechte, Tabelle crm_rechte) -->
         <div id="admin-rechte" style="margin-bottom:16px"></div>
+        <!-- Werkstätten-Verwaltung (crm/crm.js renderWerkstaetten), nur mit Recht „Werkstätten“ -->
+        <section id="crm-werkstaetten" class="admin-werkstaetten" hidden></section>
         <div id="set-cards" class="set-cards"></div>
 
         <div class="dash-panel set-advanced">
@@ -2407,7 +2408,6 @@
     <button type="button" class="nav-item" data-nav="customers" data-recht="customers" hidden><span class="nav-ico">👥</span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
     <button type="button" class="nav-item" data-nav="wiedervorlagen" hidden><span class="nav-ico">⏰</span><span><b>Wiedervorlagen</b><small>Heute f&auml;llig und &uuml;berf&auml;llig</small></span></button>
     <button type="button" class="nav-item" data-nav="kanban" hidden><span class="nav-ico">🗂️</span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
-    <button type="button" class="nav-item" data-nav="werkstaetten" id="nav-werkstaetten" data-recht="werkstaetten" hidden><span class="nav-ico">🔧</span><span><b>Werkst&auml;tten</b><small>Servicepartner anlegen &amp; bearbeiten</small></span></button>
     <button type="button" class="nav-item" data-nav="tour" data-recht="tour" hidden><span class="nav-ico">🚐</span><span><b>Tourenplaner</b><small>Route f&uuml;r mehrere Adressen</small></span></button>
     <div class="nav-divider"></div>
     <button type="button" class="nav-item" data-nav="settings" data-recht="admin" hidden><span class="nav-ico">🛡️</span><span><b>Admin-Bereich</b><small>Nutzer &amp; Rechte, Trello, PLZ, Verbindungen</small></span></button>
@@ -3545,7 +3545,7 @@
     progressEl.style.opacity = '1';
     progressEl.innerHTML = 'Werkstätten kommen aus dem CRM. <button type="button" class="dash-link-btn" id="werkstatt-crm-login">Im CRM anmelden</button>, dann erscheinen sie hier.';
     var b = document.getElementById('werkstatt-crm-login');
-    if (b) b.onclick = function() { if (window.switchToCrmView) window.switchToCrmView('werkstaetten'); };
+    if (b) b.onclick = function() { if (window.switchToCrmView) window.switchToCrmView('customers'); };
   }
 
   // url wird nicht mehr gebraucht (Name bleibt, weil Einstellungsseite und „Alles aktualisieren“ ihn aufrufen)
@@ -3603,12 +3603,12 @@
       var nd = document.querySelector('#nav-drawer [data-nav="dashboard"]'); if (nd && l) nd.hidden = !darfAnsicht('dashboard');
       document.getElementById('nav-login').hidden = !!l;
       document.getElementById('nav-refresh-all').hidden = !l || !l.length;
-      var wb = document.getElementById('werkstatt-crm-btn'); if (wb) wb.style.display = l && l.indexOf('werkstaetten') >= 0 ? '' : 'none';
+      var wb = document.getElementById('werkstatt-crm-btn'); if (wb) wb.style.display = l && l.indexOf('werkstaetten') >= 0 && l.indexOf('admin') >= 0 ? '' : 'none';
       var tb = document.getElementById('tour-planner-btn'); if (tb) tb.style.display = l && l.indexOf('tour') >= 0 ? '' : 'none';
       if (!document.body.classList.contains('authed')) return;
       if (!l) { if (currentView !== 'customers') switchToCrmView('customers'); return; }
       if (darfAnsicht(currentView)) return;
-      var erste = ['plz', 'dashboard', 'customers', 'cases', 'tour', 'werkstaetten', 'settings'].filter(darfAnsicht)[0];
+      var erste = ['plz', 'dashboard', 'customers', 'cases', 'tour', 'settings'].filter(darfAnsicht)[0];
       if (erste === 'plz') switchToPlzView();
       else if (erste === 'dashboard') switchToDashboardView();
       else if (erste === 'cases') switchToCasesView();
@@ -3626,7 +3626,7 @@
   window.onWerkstaettenGeaendert = function() { if (map) loadFromSourceUrl('', true); };
 
   var werkstattCrmBtn = document.getElementById('werkstatt-crm-btn');
-  if (werkstattCrmBtn) werkstattCrmBtn.addEventListener('click', function() { if (window.switchToCrmView) window.switchToCrmView('werkstaetten'); });
+  if (werkstattCrmBtn) werkstattCrmBtn.addEventListener('click', openWerkstattVerwaltung);
   var werkstattReloadBtn = document.getElementById('werkstatt-reload-btn');
   if (werkstattReloadBtn) werkstattReloadBtn.addEventListener('click', function() { loadFromSourceUrl('', false); });
 
@@ -4202,7 +4202,7 @@
     var resultEl = document.getElementById('werkstatt-overlay');
     if (!resultEl) return;
     if (werkstattNeedsLogin) {
-      resultEl.innerHTML = '<div class="overlay-card"><div class="oc-sub">Die Werkst&auml;tten kommen aus dem CRM. <button type="button" class="dash-link-btn" onclick="window.switchToCrmView &amp;&amp; window.switchToCrmView(\'werkstaetten\')">Im CRM anmelden</button>, dann hier erneut suchen.</div></div>';
+      resultEl.innerHTML = '<div class="overlay-card"><div class="oc-sub">Die Werkst&auml;tten kommen aus dem CRM. <button type="button" class="dash-link-btn" onclick="window.switchToCrmView &amp;&amp; window.switchToCrmView(\'customers\')">Im CRM anmelden</button>, dann hier erneut suchen.</div></div>';
       return;
     }
     var done = werkstattCoordCount();
@@ -4812,6 +4812,12 @@
     }
   }
 
+  // Werkstätten werden im Admin-Bereich gepflegt (kein eigener Menüpunkt mehr)
+  function openWerkstattVerwaltung() {
+    if (!darfAnsicht('settings') || !darfAnsicht('werkstaetten')) return;
+    switchToSettingsView();
+    setTimeout(function() { var el = document.getElementById('crm-werkstaetten'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100);
+  }
   function switchToSettingsView() {
     currentView = 'settings';
     document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour', 'view-customers', 'view-kanban', 'view-werkstaetten', 'view-wiedervorlagen');
@@ -4824,6 +4830,8 @@
     }
     renderSettingsPage();
     if (window.AMCRM && window.AMCRM.renderRechte) window.AMCRM.renderRechte('admin-rechte');
+    var cw = document.getElementById('crm-werkstaetten');
+    if (cw) { cw.hidden = !darfAnsicht('werkstaetten'); if (!cw.hidden && window.AMCRM) window.AMCRM.show('werkstaetten'); }
     updateNavActive();
     document.getElementById('settings-page').scrollTop = 0;
   }
@@ -4959,7 +4967,7 @@
         ['Werkstätten', String(wTotal)],
         ['Auf der Karte geortet', Math.max(0, wDone - wFail) + ' von ' + wTotal + (wDone < wTotal ? ' (läuft noch …)' : '')]
       ],
-      actions: [{ id: 'werkstatt-refresh', label: 'Liste neu laden' }].concat(darfAnsicht('werkstaetten') ? [{ id: 'open-werkstatt-cfg', label: 'Im CRM bearbeiten', subtle: true }] : []).concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
+      actions: [{ id: 'werkstatt-refresh', label: 'Liste neu laden' }].concat(darfAnsicht('werkstaetten') && darfAnsicht('settings') ? [{ id: 'open-werkstatt-cfg', label: 'Im Admin-Bereich bearbeiten', subtle: true }] : []).concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
       test: function() {
         return window.AMCRM.loadWerkstaetten().then(function(d) {
           if (d === null) throw new Error('Nicht im CRM angemeldet');
@@ -5057,7 +5065,7 @@
     else if (id === 'plz-refresh') runSettingsTest('plz-sheet');
     else if (id === 'open-trello-cfg') openAdvanced('trello-toggle', 'trello-panel');
     else if (id === 'open-plz-cfg') openAdvanced('shared-sheet-toggle', 'shared-sheet-panel');
-    else if (id === 'open-werkstatt-cfg') switchToCrmView('werkstaetten');
+    else if (id === 'open-werkstatt-cfg') openWerkstattVerwaltung();
     else if (id === 'ms-connect') {
       if (!msConfigured()) return;
       var box = (document.getElementById('set-ms-mailbox').value || '').trim();
