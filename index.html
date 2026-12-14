@@ -1050,50 +1050,79 @@
     text-align: center;
   }
 
-  /* ---------- Fallübersicht (Stecknadel-Ansicht), zusammengelegt in diese Seite ---------- */
-  #case-map { flex: 1; background: #E7EAEF; display: none; }
+  /* ---------- Fallübersicht: Kennzahlen, Filter, Karte mit Bündelung, Liste ---------- */
+  #case-view { display: none; flex: 1; flex-direction: column; gap: 12px; padding: 16px; min-height: 0; background: var(--bg); }
   body.view-cases .console { display: none; }
   body.view-cases #map { display: none; }
-  body.view-cases #case-map { display: block; }
+  body.view-cases #case-view { display: flex; }
   body.view-cases #partner-overlay, body.view-cases #werkstatt-overlay { display: none; }
-
-  .case-search-panel { position: absolute; right: 16px; top: 16px; z-index: 850; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: 0 8px 20px -10px rgba(20,30,50,0.18); width: 272px; max-width: calc(100vw - 32px); font-family: var(--font-body); }
-  .case-search-panel-title { font-weight: 700; font-size: 11px; letter-spacing: .03em; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; }
-  .case-search-row { display: flex; gap: 6px; }
-  .case-search-input-wrap { position: relative; flex: 1; min-width: 0; }
-  #case-plz-search-input { width: 100%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-family: var(--font-mono); font-size: 13px; letter-spacing: 1px; padding: 8px 28px 8px 10px; border-radius: 7px; outline: none; box-sizing: border-box; }
-  #case-plz-search-input:focus { border-color: var(--accent); }
-  #case-plz-search-clear { display: none; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; background: var(--danger); color: #fff; border: none; font-size: 12px; line-height: 1; font-weight: 700; cursor: pointer; align-items: center; justify-content: center; padding: 0; }
-  #case-plz-search-clear:hover { filter: brightness(1.1); }
-  #case-plz-search-btn { background: var(--accent); color: #fff; border: none; font-family: var(--font-body); font-weight: 600; font-size: 12.5px; padding: 8px 12px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
-  #case-plz-search-btn:hover { filter: brightness(1.08); }
-  #case-plz-search-status { font-size: 11.5px; color: var(--text-muted); margin-top: 8px; font-family: var(--font-mono); }
-  #case-plz-search-status.err { color: var(--danger); }
-  #case-plz-search-status.ok { color: var(--accent); }
-  #case-plz-search-results { margin-top: 8px; max-height: 320px; overflow-y: auto; }
-  .cpsr-item { display: block; padding: 8px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
-  .cpsr-item:last-child { border-bottom: none; }
-  .cpsr-item:hover .cpsr-name { text-decoration: underline; }
-  .cpsr-name { font-size: 12.5px; font-weight: 600; color: var(--accent); }
-  .cpsr-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-  .cpsr-dist { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); float: right; }
-
-  .case-legend { position: absolute; left: 16px; bottom: 16px; z-index: 850; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; font-size: 12px; box-shadow: 0 8px 20px -10px rgba(20,30,50,0.18); font-family: var(--font-body); }
-  .case-legend-title { font-weight: 700; font-size: 11px; letter-spacing: .03em; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; }
-  .case-legend-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
-  .case-legend-row:last-child { margin-bottom: 0; }
-  .case-legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.15); }
-
-  .case-popup { font-family: var(--font-body); }
-  .case-popup .cp-title { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
-  .case-popup .cp-card { padding: 6px 0; border-bottom: 1px solid var(--border); }
-  .case-popup .cp-card:last-child { border-bottom: none; }
-  .case-popup .cp-card a { color: var(--accent); text-decoration: none; font-size: 12.5px; font-weight: 600; }
-  .case-popup .cp-card a:hover { text-decoration: underline; }
-  .case-popup .cp-meta { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
-
-  @media (max-width: 720px) {
-    .case-search-panel { width: calc(100vw - 32px); }
+  .cv-top { display: flex; flex-direction: column; gap: 10px; }
+  .cv-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .cv-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 1px; font-family: var(--font-body); color: var(--text); }
+  .cv-kpi b { font: 700 26px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .cv-kpi span { font-size: 12.5px; color: var(--text-muted); }
+  .cv-kpi:hover { border-color: #C9CFD8; }
+  .cv-kpi.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .cv-kpi.warn b { color: var(--danger); }
+  .cv-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .cv-bar input, .cv-bar select, .cv-sh select { font-family: var(--font-body); font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; min-height: 40px; }
+  .cv-bar input:focus, .cv-bar select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  #cv-q { flex: 1 1 240px; min-width: 0; }
+  .cv-plzwrap { position: relative; }
+  #cv-plz { width: 140px; font-family: var(--font-mono); padding-right: 30px; }
+  #cv-plz-x { display: none; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--danger); color: #fff; cursor: pointer; align-items: center; justify-content: center; font-size: 13px; }
+  .cv-stand { margin-left: auto; font: 500 12px/1.4 var(--font-mono); color: var(--text-muted); }
+  .cv-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cv-chip { display: inline-flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font: 600 13px/1.2 var(--font-body); color: var(--text); cursor: pointer; }
+  .cv-chip i { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .cv-chip small { color: var(--text-muted); font-weight: 500; }
+  .cv-chip.off { opacity: .45; }
+  .cv-chip.off i { background: var(--text-dim) !important; }
+  .cv-work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; }
+  .cv-mapc { position: relative; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; min-height: 360px; }
+  #case-map { position: absolute; inset: 0; background: #E7EAEF; }
+  .cv-side { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .cv-sh { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .cv-sh b { display: block; font-size: 14.5px; }
+  .cv-sh span { font-size: 12px; color: var(--text-muted); }
+  .cv-sh select { font-size: 12.5px; min-height: 34px; padding: 6px 8px; background: var(--surface-2); border: 0; }
+  .cv-list { flex: 1; overflow-y: auto; }
+  .cv-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 3px 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); cursor: pointer; align-items: start; }
+  .cv-row:hover { background: var(--surface-2); }
+  .cv-row.sel { background: var(--accent-dim); }
+  .cv-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .cv-row > i { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+  .cv-n { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-a { font: 500 11.5px/1.6 var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+  .cv-m { grid-column: 2 / 4; font-size: 12px; color: var(--text-muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .cv-tag { font-size: 11.5px; font-weight: 600; background: var(--surface-2); color: var(--text); border-radius: 6px; padding: 1px 7px; }
+  .cv-tag.due { background: #FBE9E8; color: var(--danger); }
+  .cv-empty { padding: 32px 16px; text-align: center; color: var(--text-muted); font-size: 13px; }
+  .cv-det { padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
+  .cv-det h3 { margin: 0; display: flex; align-items: center; gap: 8px; font: 700 15.5px/1.3 var(--font-body); }
+  .cv-det h3 i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .cv-det h3 span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .cv-det h3 button { border: 0; background: none; font-size: 20px; line-height: 1; color: var(--text-muted); cursor: pointer; width: 32px; height: 32px; flex: none; }
+  .cv-det dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0; font-size: 12.5px; }
+  .cv-det dt { color: var(--text-muted); }
+  .cv-det dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .cv-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cv-btns a, .cv-b { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 9px; font: 600 13px/1 var(--font-body); text-decoration: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .cv-btns a.p { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .cv-cl { display: grid; place-items: center; border-radius: 50%; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .cv-cl span { display: grid; place-items: center; width: calc(100% - 8px); height: calc(100% - 8px); border-radius: 50%; background: #fff; font: 700 13px/1 var(--font-body); color: var(--text); }
+  .cv-pin { border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .cv-pin.sel { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 980px) {
+    #case-view { overflow-y: auto; }
+    .cv-work { grid-template-columns: minmax(0, 1fr); flex: none; }
+    .cv-mapc { height: 60vh; }
+    .cv-list { max-height: 70vh; }
+  }
+  @media (max-width: 640px) {
+    #case-view { padding: 12px; }
+    .cv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cv-stand { display: none; }
   }
 
   .legend {
@@ -1789,8 +1818,7 @@
   body.view-tour .console,
   body.view-tour #partner-overlay,
   body.view-tour #werkstatt-overlay,
-  body.view-tour #case-map,
-  body.view-tour .case-search-panel { display: none !important; }
+  body.view-tour #case-view { display: none !important; }
   body.view-tour #map { display: block; }
   body.view-tour #tour-planner-modal {
     display: flex;
@@ -2310,26 +2338,27 @@
       <div id="partner-overlay"></div>
       <div id="werkstatt-overlay"></div>
 
-      <!-- Fallübersicht (Stecknadel-Ansicht) — in dieselbe Seite integriert,
-           statt in trello-stecknadeln.html als eigener Tab -->
-      <div id="case-map"></div>
-      <div class="case-search-panel" id="case-search-panel" style="display:none;">
-        <div class="case-search-panel-title">PLZ-Umkreissuche</div>
-        <div class="case-search-row">
-          <div class="case-search-input-wrap">
-            <input type="text" id="case-plz-search-input" placeholder="z.B. 20095" maxlength="5" inputmode="numeric" />
-            <button id="case-plz-search-clear" type="button" title="Zur&uuml;cksetzen">&times;</button>
+      <!-- Fallübersicht: Kennzahlen, Filter, Karte mit gebündelten Punkten und Liste -->
+      <div id="case-view">
+        <div class="cv-top">
+          <div class="cv-kpis" id="cv-kpis"></div>
+          <div class="cv-bar">
+            <input type="search" id="cv-q" placeholder="Name, PLZ, Board oder Liste suchen" aria-label="F&auml;lle durchsuchen" autocomplete="off" />
+            <div class="cv-plzwrap"><input type="text" id="cv-plz" placeholder="PLZ-Umkreis" maxlength="5" inputmode="numeric" aria-label="PLZ f&uuml;r Umkreissuche" /><button type="button" id="cv-plz-x" aria-label="Umkreis zur&uuml;cksetzen">&times;</button></div>
+            <select id="cv-rad" aria-label="Umkreis"><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option></select>
+            <span class="cv-stand" id="cv-stand"></span>
           </div>
-          <button id="case-plz-search-btn" type="button">Suchen</button>
+          <div class="cv-chips" id="cv-chips"></div>
         </div>
-        <div id="case-plz-search-status"></div>
-        <div id="case-plz-search-results"></div>
-      </div>
-      <div class="case-legend" id="case-legend" style="display:none;">
-        <div class="case-legend-title">F&auml;lle je PLZ</div>
-        <div class="case-legend-row"><span class="case-legend-dot" style="background:#004177;"></span>1 Fall</div>
-        <div class="case-legend-row"><span class="case-legend-dot" style="background:#C2760F;"></span>2&ndash;3 F&auml;lle</div>
-        <div class="case-legend-row"><span class="case-legend-dot" style="background:#D14343;"></span>4+ F&auml;lle</div>
+        <div class="cv-work">
+          <div class="cv-mapc"><div id="case-map"></div></div>
+          <aside class="cv-side">
+            <div class="cv-sh"><div><b id="cv-lt">F&auml;lle im Kartenausschnitt</b><span id="cv-lc"></span></div>
+              <select id="cv-sort" aria-label="Sortierung"><option value="alt">L&auml;ngste Ruhe zuerst</option><option value="neu">Neueste Aktivit&auml;t zuerst</option><option value="faellig">Nach F&auml;lligkeit</option><option value="plz">Nach PLZ</option></select></div>
+            <div id="cv-det"></div>
+            <div class="cv-list" id="cv-list"></div>
+          </aside>
+        </div>
       </div>
     </div>
   </div>
@@ -4436,12 +4465,10 @@
   }
 
   /* =========================================================================
-     Fallübersicht (Stecknadel-Ansicht) — in dieselbe Seite integriert.
-     Statt eines neuen Tabs (trello-stecknadeln.html) schaltet ein Button hier
-     direkt zwischen der PLZ-Karte (Standard) und der Fallübersicht um, in
-     derselben Karteninstanz-Umgebung und mit denselben Trello-Daten
-     (trelloPlzIndex), die ohnehin schon für die "Umkreis 50 km"-Karte geladen
-     werden — kein zweiter Login, kein zweiter Trello-Abruf nötig.
+     Fallübersicht: Karte mit gebündelten Punkten (Farbe = zuständiger Partner),
+     Kennzahlen, Suche, PLZ-Umkreis, Partner-Filter und Liste der Fälle im
+     Kartenausschnitt. Nutzt die schon geladenen Trello-Karten (trelloOpenCards)
+     und die statische PLZ-Koordinatentabelle (staticPlzCoords).
      ========================================================================= */
   var viewToggleBtn = document.getElementById('view-toggle-btn');
   var currentView = 'plz';
@@ -4449,171 +4476,202 @@
   var caseMap = null;
   var casePinLayer = null;
   var caseMapInitialized = false;
-  var caseRadiusCircle = null;
-  var caseOriginMarker = null;
-
-  var caseSearchPanel = document.getElementById('case-search-panel');
-  var caseLegend = document.getElementById('case-legend');
-  var casePlzInput = document.getElementById('case-plz-search-input');
-  var casePlzBtn = document.getElementById('case-plz-search-btn');
-  var casePlzClear = document.getElementById('case-plz-search-clear');
-  var casePlzStatus = document.getElementById('case-plz-search-status');
-  var casePlzResults = document.getElementById('case-plz-search-results');
-  var CASE_DEFAULT_CENTER = [51.1657, 10.4515];
-  var CASE_DEFAULT_ZOOM = 6;
-  var CASE_SEARCH_RADIUS_KM = 50;
+  var caseRing = null;
+  var CASE_DE_BOUNDS = [[47.3, 5.9], [55.05, 15.0]];
+  var CASE_AUS_KEY = 'fu_partner_aus';
+  var cv = { kpi: null, sel: null, aus: {} };
+  try { cv.aus = JSON.parse(localStorage.getItem(CASE_AUS_KEY) || '{}') || {}; } catch (e) {}
+  var cvEl = function(id) { return document.getElementById(id); };
 
   function escapeAttrCase(str) {
-    return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function casePartner(c) { return partnerLabelForCard(c).split(' & ')[0]; }
+  function casePartnerColor(p) { return partnerColors[p] || (p === 'Ohne PLZ' ? '#98A2B3' : '#5C6577'); }
+  function caseCoord(c) { return c.plz && staticPlzCoords ? staticPlzCoords[c.plz] || null : null; }
+  function caseIsNew(c) { var a = cardAgeDays(c); return a !== null && a <= 7; }
+  function caseRadiusMid() {
+    var v = (cvEl('cv-plz').value || '').trim();
+    return /^\d{5}$/.test(v) && staticPlzCoords ? staticPlzCoords[v] || null : null;
   }
 
-  function casePinColorForCount(n) {
-    if (n >= 4) return '#D14343';
-    if (n >= 2) return '#C2760F';
-    return '#004177';
+  function caseFiltered() {
+    var q = (cvEl('cv-q').value || '').trim().toLowerCase();
+    var mid = caseRadiusMid(), rad = +cvEl('cv-rad').value;
+    return (trelloOpenCards || []).filter(function(c) {
+      if (cv.aus[casePartner(c)]) return false;
+      if (q && (c.name + ' ' + c.plz + ' ' + c.boardName + ' ' + c.listName).toLowerCase().indexOf(q) < 0) return false;
+      if (mid) { var g = caseCoord(c); if (!g || haversineKm(mid[0], mid[1], g[0], g[1]) > rad) return false; }
+      if (cv.kpi === 'neu' && !caseIsNew(c)) return false;
+      if (cv.kpi === 'ueber' && !isOverdue(c)) return false;
+      if (cv.kpi === 'ohne' && caseCoord(c)) return false;
+      return true;
+    });
   }
 
-  function makeCasePinIcon(color) {
-    var svg =
-      '<svg width="26" height="34" viewBox="0 0 26 34" xmlns="http://www.w3.org/2000/svg">' +
-        '<path d="M13 0C5.8 0 0 5.8 0 13c0 9.5 13 21 13 21s13-11.5 13-21C26 5.8 20.2 0 13 0z" fill="' + color + '" stroke="#ffffff" stroke-width="1.5"/>' +
-        '<circle cx="13" cy="13" r="5" fill="#ffffff"/>' +
-      '</svg>';
-    return L.divIcon({ className: 'case-pin', html: svg, iconSize: [26, 34], iconAnchor: [13, 34], popupAnchor: [0, -30] });
+  function renderCaseTop() {
+    var basis = (trelloOpenCards || []).filter(function(c) { return !cv.aus[casePartner(c)]; });
+    var K = [
+      ['alle', basis.length, 'offene Fälle', ''],
+      ['neu', basis.filter(caseIsNew).length, 'neu in den letzten 7 Tagen', ''],
+      ['ueber', basis.filter(isOverdue).length, 'überfällig', ' warn'],
+      ['ohne', basis.filter(function(c) { return !caseCoord(c); }).length, 'ohne PLZ, nicht auf der Karte', '']
+    ];
+    cvEl('cv-kpis').innerHTML = K.map(function(k) {
+      return '<button type="button" class="cv-kpi' + k[3] + ((cv.kpi || 'alle') === k[0] ? ' on' : '') + '" data-k="' + k[0] + '"><b>' + k[1] + '</b><span>' + k[2] + '</span></button>';
+    }).join('');
+    var n = {};
+    (trelloOpenCards || []).forEach(function(c) { var p = casePartner(c); n[p] = (n[p] || 0) + 1; });
+    var namen = Object.keys(partnerColors).filter(function(p) { return n[p]; });
+    if (n['Ohne PLZ']) namen.push('Ohne PLZ');
+    cvEl('cv-chips').innerHTML = namen.map(function(p) {
+      return '<button type="button" class="cv-chip' + (cv.aus[p] ? ' off' : '') + '" data-p="' + escapeAttrCase(p) + '" title="Ein- oder ausblenden"><i style="background:' + casePartnerColor(p) + '"></i>' + escapeAttrCase(p) + ' <small>' + n[p] + '</small></button>';
+    }).join('');
+    cvEl('cv-stand').textContent = trelloLastFetch ? 'Trello-Stand ' + new Date(trelloLastFetch).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '';
   }
 
-  // Eine Stecknadel pro Trello-Karte (nicht gebündelt nach PLZ), analog zur
-  // bisherigen eigenständigen Fallübersicht-Seite. Nutzt die bereits im
-  // Hauptfenster geladenen Daten (trelloPlzIndex, staticPlzCoords).
-  function renderCasePins() {
+  // Bündelung nach Bildschirmraster: nahe Fälle werden zu einem Kreis mit Zahl,
+  // der Ring zeigt die Anteile der Partner. Ab Zoom 10 einzelne Punkte.
+  function renderCaseMap() {
     if (!casePinLayer) return;
     casePinLayer.clearLayers();
-    var placed = 0;
-    Object.keys(trelloPlzIndex).forEach(function(plz) {
-      var coord = staticPlzCoords ? staticPlzCoords[plz] : null;
-      if (!coord) return;
-      var entries = trelloPlzIndex[plz];
-      var color = casePinColorForCount(entries.length);
-      entries.forEach(function(e, i) {
-        var offset = entries.length > 1 ? (i - (entries.length - 1) / 2) * 0.012 : 0;
-        var icon = makeCasePinIcon(color);
-        var popupHtml = '<div class="case-popup"><div class="cp-title">PLZ ' + plz + '</div>' +
-          '<div class="cp-card"><a href="' + escapeAttrCase(e.cardUrl) + '" target="_blank" rel="noopener">' + escapeAttrCase(e.cardName) + '</a>' +
-          '<div class="cp-meta">' + escapeAttrCase(e.listName) + ' &middot; ' + escapeAttrCase(e.boardName) + '</div></div></div>';
-        L.marker([coord[0], coord[1] + offset], { icon: icon }).addTo(casePinLayer).bindPopup(popupHtml, { maxWidth: 280 });
-        placed++;
-      });
+    if (caseRing) { caseMap.removeLayer(caseRing); caseRing = null; }
+    var mid = caseRadiusMid();
+    if (mid) caseRing = L.circle(mid, { radius: +cvEl('cv-rad').value * 1000, color: '#004177', weight: 2, dashArray: '6 6', fillColor: '#004177', fillOpacity: 0.06, interactive: false }).addTo(caseMap);
+    var zelle = caseMap.getZoom() >= 10 ? 0 : 56, gitter = {}, proPlz = {};
+    caseFiltered().forEach(function(c) {
+      var g = caseCoord(c); if (!g) return;
+      var i = proPlz[c.plz] = (proPlz[c.plz] || 0) + 1;
+      if (i > 1) g = [g[0] + Math.sin(i * 2.4) * 0.004 * Math.sqrt(i), g[1] + Math.cos(i * 2.4) * 0.006 * Math.sqrt(i)];
+      var pt = caseMap.latLngToLayerPoint(g);
+      var k = zelle ? Math.floor(pt.x / zelle) + ':' + Math.floor(pt.y / zelle) : c.id;
+      (gitter[k] = gitter[k] || []).push({ c: c, g: g });
     });
-    return placed;
+    Object.keys(gitter).forEach(function(k) {
+      var grp = gitter[k];
+      if (grp.length === 1) {
+        var x = grp[0], s = x.c.id === cv.sel ? 20 : 14;
+        L.marker(x.g, { icon: L.divIcon({ className: '', html: '<div class="cv-pin' + (x.c.id === cv.sel ? ' sel' : '') + '" style="width:' + s + 'px;height:' + s + 'px;background:' + casePartnerColor(casePartner(x.c)) + '"></div>', iconSize: [s, s] }), title: x.c.name, zIndexOffset: x.c.id === cv.sel ? 1000 : 0 })
+          .on('click', function() { caseSelect(x.c.id, false); }).addTo(casePinLayer);
+        return;
+      }
+      var lat = 0, lng = 0, anteil = {};
+      grp.forEach(function(x) { lat += x.g[0]; lng += x.g[1]; var f = casePartnerColor(casePartner(x.c)); anteil[f] = (anteil[f] || 0) + 1; });
+      var acc = 0, grad = Object.keys(anteil).map(function(f) { var a = acc; acc += anteil[f] / grp.length * 360; return f + ' ' + a + 'deg ' + acc + 'deg'; }).join(',');
+      var sz = Math.round(Math.min(58, 28 + Math.sqrt(grp.length) * 6));
+      L.marker([lat / grp.length, lng / grp.length], { icon: L.divIcon({ className: '', html: '<div class="cv-cl" style="width:' + sz + 'px;height:' + sz + 'px;background:conic-gradient(' + grad + ')"><span>' + grp.length + '</span></div>', iconSize: [sz, sz] }), title: grp.length + ' Fälle' })
+        .on('click', function() { caseMap.fitBounds(L.latLngBounds(grp.map(function(x) { return x.g; })).pad(0.3), { maxZoom: 11 }); }).addTo(casePinLayer);
+    });
+    renderCaseList();
+  }
+
+  function caseRuhe(c) { var d = daysSince(c.lastActivity); return d === null ? '' : d === 0 ? 'heute' : 'vor ' + d + ' T.'; }
+
+  function renderCaseList() {
+    var alle = caseFiltered(), b = caseMap.getBounds(), fs;
+    if (cv.kpi === 'ohne') fs = alle;
+    else fs = alle.filter(function(c) { var g = caseCoord(c); return g && b.contains(g); });
+    var so = cvEl('cv-sort').value;
+    var ts = function(iso) { return iso ? new Date(iso).getTime() : 0; };
+    fs.sort(so === 'neu' ? function(a, b) { return ts(b.lastActivity) - ts(a.lastActivity); }
+      : so === 'faellig' ? function(a, b) { return (ts(a.due) || 9e15) - (ts(b.due) || 9e15); }
+      : so === 'plz' ? function(a, b) { return String(a.plz).localeCompare(String(b.plz)); }
+      : function(a, b) { return ts(a.lastActivity) - ts(b.lastActivity); });
+    cvEl('cv-lt').textContent = cv.kpi === 'ohne' ? 'Fälle ohne PLZ' : 'Fälle im Kartenausschnitt';
+    cvEl('cv-lc').textContent = fs.length + ' von ' + alle.length + ' Fällen';
+    if (!trelloOpenCards || !trelloOpenCards.length) {
+      cvEl('cv-list').innerHTML = '<div class="cv-empty">' + (getTrelloConfig().token ? 'Trello-Karten werden geladen…' : 'Bitte zuerst mit Trello verbinden.') + '</div>';
+    } else {
+      cvEl('cv-list').innerHTML = fs.length ? fs.slice(0, 400).map(function(c) {
+        var due = c.due ? '<span class="cv-tag' + (isDueOverdue(c) ? ' due' : '') + '">' + (isDueOverdue(c) ? 'überfällig seit ' : 'fällig ') + fmtDate(c.due) + '</span>' : '';
+        return '<div class="cv-row' + (c.id === cv.sel ? ' sel' : '') + '" data-id="' + escapeAttrCase(c.id) + '" tabindex="0"><i style="background:' + casePartnerColor(casePartner(c)) + '"></i>' +
+          '<div class="cv-n">' + escapeAttrCase(c.name) + '</div><div class="cv-a">' + caseRuhe(c) + '</div>' +
+          '<div class="cv-m">' + escapeAttrCase(c.boardName) + ' · ' + escapeAttrCase(c.listName) + due + '</div></div>';
+      }).join('') + (fs.length > 400 ? '<div class="cv-empty">Weitere ' + (fs.length - 400) + ' Fälle: Karte näher heranzoomen.</div>' : '')
+        : '<div class="cv-empty">Keine Fälle in diesem Ausschnitt. Karte verschieben oder Filter lockern.</div>';
+    }
+    renderCaseDetail();
+  }
+
+  function renderCaseDetail() {
+    var c = null;
+    (trelloOpenCards || []).forEach(function(x) { if (x.id === cv.sel) c = x; });
+    if (!c) { cvEl('cv-det').innerHTML = ''; return; }
+    var p = partnerLabelForCard(c);
+    var zeile = function(k, v) { return v ? '<dt>' + k + '</dt><dd>' + escapeAttrCase(v) + '</dd>' : ''; };
+    cvEl('cv-det').innerHTML = '<div class="cv-det"><h3><i style="background:' + casePartnerColor(casePartner(c)) + '"></i><span>' + escapeAttrCase(c.name) + '</span><button type="button" id="cv-zu" aria-label="Schließen">×</button></h3><dl>' +
+      zeile('PLZ', c.plz) + zeile('Partner', p) + zeile('Board', c.boardName) + zeile('Liste', c.listName) +
+      zeile('Bearbeiter', (c.members || []).join(', ')) + zeile('Letzte Aktivität', c.lastActivity ? fmtDate(c.lastActivity) + ' (' + caseRuhe(c) + ')' : '') +
+      zeile('Fällig', c.due ? fmtDate(c.due) : '') + '</dl><div class="cv-btns"><a class="p" href="' + escapeAttrCase(c.url) + '" target="_blank" rel="noopener">In Trello öffnen</a>' +
+      (window.AMCRM && darfAnsicht('customers') ? '<button type="button" class="cv-b" data-crm-card="' + escapeAttrCase(c.id) + '">Kundenkonto</button>' : '') + '</div></div>';
+    cvEl('cv-zu').onclick = function() { cv.sel = null; renderCaseMap(); };
+  }
+
+  function caseSelect(id, fly) {
+    cv.sel = id;
+    if (fly) {
+      (trelloOpenCards || []).forEach(function(c) {
+        var g = c.id === id ? caseCoord(c) : null;
+        if (g && !caseMap.getBounds().pad(-0.1).contains(g)) caseMap.setView(g, Math.max(caseMap.getZoom(), 9));
+      });
+    }
+    renderCaseMap();
+    var r = document.querySelector('.cv-row.sel');
+    if (r) r.scrollIntoView({ block: 'nearest' });
+  }
+
+  // Name bleibt, weil andere Stellen (Zuordnung geändert, Alles aktualisieren) ihn aufrufen
+  function renderCasePins() {
+    if (!caseMap) return;
+    renderCaseTop();
+    renderCaseMap();
   }
 
   function initCaseMapIfNeeded() {
     if (caseMapInitialized) return;
     caseMapInitialized = true;
-    caseMap = L.map('case-map', { zoomControl: true, attributionControl: true }).setView(CASE_DEFAULT_CENTER, CASE_DEFAULT_ZOOM);
+    caseMap = L.map('case-map', { zoomControl: true, zoomSnap: 0.25, minZoom: 5, maxZoom: 16 });
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Esri, HERE, Garmin, FAO, NOAA, USGS, &copy; OpenStreetMap contributors, GIS User Community',
       maxZoom: 16
     }).addTo(caseMap);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }).addTo(caseMap);
     casePinLayer = L.layerGroup().addTo(caseMap);
-  }
+    caseMap.fitBounds(CASE_DE_BOUNDS);
+    caseMap.on('moveend', function() { if (currentView === 'cases') renderCaseMap(); });
 
-  function runCasePlzSearch() {
-    var raw = (casePlzInput.value || '').trim();
-    casePlzResults.innerHTML = '';
-
-    if (!raw) {
-      casePlzStatus.className = 'err';
-      casePlzStatus.textContent = 'Bitte eine PLZ eingeben.';
-      return;
-    }
-    var plz = padPlz(raw);
-    if (!/^\d{5}$/.test(plz)) {
-      casePlzStatus.className = 'err';
-      casePlzStatus.textContent = 'Bitte eine gültige 5-stellige PLZ eingeben.';
-      return;
-    }
-    var origin = staticPlzCoords ? staticPlzCoords[plz] : null;
-    if (!origin) {
-      casePlzStatus.className = 'err';
-      casePlzStatus.textContent = 'PLZ ' + plz + ' ist nicht in der Koordinatenliste bekannt.';
-      return;
-    }
-
-    casePlzClear.style.display = 'flex';
-
-    if (caseRadiusCircle) { caseMap.removeLayer(caseRadiusCircle); caseRadiusCircle = null; }
-    if (caseOriginMarker) { caseMap.removeLayer(caseOriginMarker); caseOriginMarker = null; }
-    caseRadiusCircle = L.circle([origin[0], origin[1]], {
-      radius: CASE_SEARCH_RADIUS_KM * 1000,
-      color: '#004177',
-      weight: 2,
-      fillColor: '#004177',
-      fillOpacity: 0.07
-    }).addTo(caseMap);
-    caseOriginMarker = L.circleMarker([origin[0], origin[1]], {
-      radius: 6,
-      color: '#fff',
-      weight: 2,
-      fillColor: '#E8821A',
-      fillOpacity: 1
-    }).addTo(caseMap).bindPopup('Suchzentrum: PLZ ' + plz);
-
-    var matches = [];
-    Object.keys(trelloPlzIndex).forEach(function(casePlz) {
-      var coord = staticPlzCoords[casePlz];
-      if (!coord) return;
-      var dist = haversineKm(origin[0], origin[1], coord[0], coord[1]);
-      if (dist > CASE_SEARCH_RADIUS_KM) return;
-      trelloPlzIndex[casePlz].forEach(function(e) {
-        matches.push({ plz: casePlz, coord: coord, dist: dist, entry: e });
-      });
+    cvEl('cv-kpis').addEventListener('click', function(e) {
+      var b = e.target.closest('.cv-kpi'); if (!b) return;
+      var k = b.getAttribute('data-k');
+      cv.kpi = (k === 'alle' || cv.kpi === k) ? null : k;
+      renderCasePins();
     });
-    matches.sort(function(a, b) { return a.dist - b.dist; });
-
-    caseMap.fitBounds(caseRadiusCircle.getBounds(), { padding: [24, 24] });
-
-    if (matches.length === 0) {
-      casePlzStatus.className = '';
-      casePlzStatus.textContent = 'Keine Fälle im Umkreis von ' + CASE_SEARCH_RADIUS_KM + ' km um ' + plz + '.';
-      return;
-    }
-    casePlzStatus.className = 'ok';
-    casePlzStatus.textContent = matches.length + ' ' + (matches.length === 1 ? 'Fall' : 'Fälle') + ' im Umkreis von ' + CASE_SEARCH_RADIUS_KM + ' km um ' + plz + ':';
-
-    matches.forEach(function(m) {
-      var item = document.createElement('div');
-      item.className = 'cpsr-item';
-      item.innerHTML = '<span class="cpsr-dist">' + m.dist.toFixed(1) + ' km</span>' +
-        '<div class="cpsr-name">' + escapeAttrCase(m.entry.cardName) + '</div>' +
-        '<div class="cpsr-meta">PLZ ' + m.plz + ' &middot; ' + escapeAttrCase(m.entry.listName) + ' &middot; ' + escapeAttrCase(m.entry.boardName) + '</div>';
-      item.addEventListener('click', function() {
-        caseMap.setView([m.coord[0], m.coord[1]], 12);
-        if (!openTrelloLink(m.entry.cardUrl)) window.open(m.entry.cardUrl, '_blank', 'noopener');
-      });
-      casePlzResults.appendChild(item);
+    cvEl('cv-chips').addEventListener('click', function(e) {
+      var b = e.target.closest('.cv-chip'); if (!b) return;
+      var p = b.getAttribute('data-p');
+      if (cv.aus[p]) delete cv.aus[p]; else cv.aus[p] = 1;
+      try { localStorage.setItem(CASE_AUS_KEY, JSON.stringify(cv.aus)); } catch (e2) {}
+      renderCasePins();
+    });
+    cvEl('cv-q').addEventListener('input', renderCaseMap);
+    cvEl('cv-sort').addEventListener('change', renderCaseList);
+    var umkreis = function() {
+      var mid = caseRadiusMid(), v = (cvEl('cv-plz').value || '').trim();
+      cvEl('cv-plz-x').style.display = v ? 'flex' : 'none';
+      if (mid) caseMap.fitBounds(L.latLng(mid[0], mid[1]).toBounds(+cvEl('cv-rad').value * 2200));
+      else if (!v) caseMap.fitBounds(CASE_DE_BOUNDS);
+      renderCasePins();
+    };
+    cvEl('cv-plz').addEventListener('input', umkreis);
+    cvEl('cv-rad').addEventListener('change', umkreis);
+    cvEl('cv-plz-x').addEventListener('click', function() { cvEl('cv-plz').value = ''; umkreis(); });
+    cvEl('cv-list').addEventListener('click', function(e) {
+      var r = e.target.closest('.cv-row'); if (r) caseSelect(r.getAttribute('data-id'), true);
+    });
+    cvEl('cv-list').addEventListener('keydown', function(e) {
+      var r = e.target.closest('.cv-row'); if (r && e.key === 'Enter') caseSelect(r.getAttribute('data-id'), true);
     });
   }
-
-  function resetCasePlzSearch() {
-    casePlzInput.value = '';
-    casePlzStatus.className = '';
-    casePlzStatus.textContent = '';
-    casePlzResults.innerHTML = '';
-    casePlzClear.style.display = 'none';
-    if (caseRadiusCircle) { caseMap.removeLayer(caseRadiusCircle); caseRadiusCircle = null; }
-    if (caseOriginMarker) { caseMap.removeLayer(caseOriginMarker); caseOriginMarker = null; }
-    if (caseMap) caseMap.setView(CASE_DEFAULT_CENTER, CASE_DEFAULT_ZOOM);
-  }
-
-  casePlzBtn.addEventListener('click', runCasePlzSearch);
-  casePlzClear.addEventListener('click', resetCasePlzSearch);
-  casePlzInput.addEventListener('input', function() {
-    casePlzClear.style.display = casePlzInput.value ? 'flex' : 'none';
-  });
-  casePlzInput.addEventListener('keydown', function(ev) {
-    if (ev.key === 'Enter') runCasePlzSearch();
-  });
 
   function switchToCasesView() {
     leaveSettingsView();
@@ -4622,13 +4680,15 @@
     document.body.classList.add('view-cases');
     viewToggleBtn.textContent = '🗺️ Zur PLZ-Karte';
     if (dashboardBtn) dashboardBtn.textContent = '📊 Dashboard';
-    caseSearchPanel.style.display = 'block';
-    caseLegend.style.display = 'block';
     initCaseMapIfNeeded();
     renderCasePins();
     // Falls die statische PLZ-Koordinatentabelle noch lädt, nach dem Laden erneut zeichnen.
     if (staticPlzCoordsPromise) { staticPlzCoordsPromise.then(function() { if (currentView === 'cases') renderCasePins(); }); }
-    setTimeout(function() { caseMap.invalidateSize(); }, 50);
+    setTimeout(function() {
+      caseMap.invalidateSize();
+      if (!cv.gepasst) { cv.gepasst = true; caseMap.fitBounds(CASE_DE_BOUNDS); }
+      renderCasePins();
+    }, 50);
     updateNavActive();
   }
 
@@ -4639,8 +4699,6 @@
     document.body.classList.remove('view-dashboard');
     viewToggleBtn.textContent = '📍 Fallübersicht';
     if (dashboardBtn) dashboardBtn.textContent = '📊 Dashboard';
-    caseSearchPanel.style.display = 'none';
-    caseLegend.style.display = 'none';
     initMapIfNeeded();
     setTimeout(function() { if (map) map.invalidateSize(); }, 50);
     updateNavActive();
@@ -4651,8 +4709,6 @@
     currentView = 'tour';
     document.body.classList.remove('view-cases', 'view-dashboard');
     document.body.classList.add('view-tour');
-    caseSearchPanel.style.display = 'none';
-    caseLegend.style.display = 'none';
     var wrap = document.getElementById('map-wrap');
     var tpModal = document.getElementById('tour-planner-modal');
     if (tpModal.parentNode !== wrap) wrap.insertBefore(tpModal, wrap.firstChild);
@@ -4670,8 +4726,6 @@
     document.body.classList.add('view-dashboard');
     viewToggleBtn.textContent = '📍 Fallübersicht';
     if (dashboardBtn) dashboardBtn.textContent = '🗺️ Zur PLZ-Karte';
-    caseSearchPanel.style.display = 'none';
-    caseLegend.style.display = 'none';
     if (msConfigured()) getMsal().catch(function() {});
     renderDashboard();
     loadMailData(false);
@@ -4695,8 +4749,6 @@
     currentView = which;
     document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour');
     document.body.classList.add('view-' + which);
-    caseSearchPanel.style.display = 'none';
-    caseLegend.style.display = 'none';
     if (window.AMCRM) window.AMCRM.show(which);
     updateNavActive();
   }
@@ -4720,8 +4772,6 @@
     currentView = 'settings';
     document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour', 'view-customers', 'view-kanban', 'view-werkstaetten', 'view-wiedervorlagen');
     document.body.classList.add('view-settings');
-    caseSearchPanel.style.display = 'none';
-    caseLegend.style.display = 'none';
     var panel = document.getElementById('settings-panel');
     if (panel) {
       if (!settingsPanelHome) settingsPanelHome = panel.parentNode;
@@ -6488,6 +6538,7 @@
   function onTrelloDataUpdated() {
     if (currentView === 'tour' && window.AMTOUR) window.AMTOUR.trelloUpdated();
     if (currentView === 'dashboard') renderDashboard();
+    if (currentView === 'cases') renderCasePins();
   }
 
   // Dashboard-Tabelle: "Kundenkonto" öffnet das CRM-Konto zur Trello-Karte
