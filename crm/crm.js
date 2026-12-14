@@ -608,7 +608,7 @@
     var neu30 = S.partner.reduce(function (a, p) { return a + p.neu30; }, 0);
     var mon = S.monate.map(function (m) { return [MON[+m.m.slice(5) - 1], m.neu, m.abgeschlossen]; });
     var sn = S.monate.reduce(function (a, m) { return a + m.neu; }, 0), sa = S.monate.reduce(function (a, m) { return a + m.abgeschlossen; }, 0);
-    var pmax = Math.max.apply(null, S.partner.map(function (p) { return p.gesamt; })), lmax = S.listen.length ? S.listen[0].n : 1;
+    var lmax = S.listen.length ? S.listen[0].n : 1;
     var q = sn ? sa / sn : 0;
     return '<div class="am-strip am-card">' +
       stat('Neue Fälle, letzte 30 Tage', nf(neu30) + '<small>Ø ' + nf(Math.round(neu30 / 30 * 7)) + ' pro Woche</small>') +
@@ -619,9 +619,6 @@
       card('am-w3', 'Fälle je Monat', 'neu angelegt und davon abgeschlossen', fig('am-f-mon', function (s) { columns(s, mon, [COL.blue, BL]); }) + legend([['Neu', COL.blue], ['Davon abgeschlossen', BL]])) +
       card('', 'Neue Fälle je Board', 'letzte 30 Tage', '<table class="am-tab">' + S.partner.slice().sort(function (a, b) { return b.neu30 - a.neu30; }).map(function (p) {
         return '<tr><td>' + esc(kurz(p.name)) + '</td><td>' + nf(p.neu30) + '</td><td>' + nf(p.offen) + ' offen</td></tr>'; }).join('') + '</table>') +
-      card('am-w2', 'Fälle je Board', 'alle Karten mit PLZ', rowBars(S.partner.map(function (p) { return [kurz(p.name), p.gesamt, p]; }), pmax, function (r) {
-        var p = r[2]; return '<i style="width:' + p.offen / p.gesamt * 100 + '%;background:' + COL.blue + '"></i><i style="width:' + p.erledigt / p.gesamt * 100 + '%;background:' + BL + '"></i><i style="width:' + p.geschlossen / p.gesamt * 100 + '%;background:' + BL2 + '"></i>'; }) +
-        legend([['Offen', COL.blue], ['Erledigt', BL], ['Geschlossen', BL2]])) +
       card('am-w2', 'Wo die offenen Fälle liegen', 'Trello-Listen mit den meisten offenen Karten', rowBars(S.listen.map(function (l) { return [l.liste, l.n]; }), lmax, function () { return '<i style="width:100%;background:' + COL.blue + '"></i>'; })) +
       '</div><p class="am-note">' + standText(S) + '. Es gelten die Regeln der Team-Übersicht: nur Karten mit PLZ im Titel. Offen heißt nicht archiviert, nicht abgehakt und nicht in einer Liste wie Erledigt, Fertig, Storniert, Gesperrt, Keine Rückmeldung, Keine Reaktion, Kb an Kd, Abgelehnt oder Rechnung schreiben. Geschlossen heißt Abbruch- oder Storno-Liste.</p>';
   }
