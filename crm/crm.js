@@ -1341,6 +1341,8 @@
 
   /* Öffentliche Schnittstelle für index.html */
   window.AMCRM = {
+    // Supabase-Client für andere Teile des Dashboards (Tourenplaner)
+    client: client,
     show: function (which) { if (which === 'kanban') renderKanban(); else if (which === 'werkstaetten') renderWerkstaetten(); else if (which === 'wiedervorlagen') renderWiedervorlagen(); else renderCustomers(); },
     // Werkstattsuche (PLZ-Karte): Werkstätten nur noch aus Supabase, null = nicht angemeldet
     loadWerkstaetten: loadWerkstaettenFuerSuche,

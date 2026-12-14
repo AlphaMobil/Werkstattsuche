@@ -13,7 +13,7 @@
  * merkt von alldem nichts.
  */
 
-var CACHE_NAME = 'alpha-mobil-shell-v18';
+var CACHE_NAME = 'alpha-mobil-shell-v19';
 var APP_SHELL = [
   './index.html',
   './plz-coords.json',
@@ -59,6 +59,9 @@ self.addEventListener('fetch', function (event) {
 
   // CRM-Dateien (Kundenkonten, Kanban) immer frisch laden.
   if (url.pathname.indexOf('/crm/') !== -1) return;
+
+  // Tourenplaner und Techniker-Ansicht immer frisch laden.
+  if (url.pathname.indexOf('/touren/') !== -1 || /\/tour\.html$/.test(url.pathname)) return;
 
   event.respondWith(
     caches.match(req).then(function (cached) {
