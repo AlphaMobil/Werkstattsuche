@@ -17,6 +17,7 @@ von Hand gepflegte Stammdaten (customers.manuell) werden nicht überschrieben.
 """
 import json, os, re, sys, time, uuid, urllib.parse, urllib.request, urllib.error
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HIER, '..', 'falluebersicht'))
@@ -45,11 +46,11 @@ def _http(req, versuche=4):
     raise RuntimeError(f'nicht erreichbar: {req.full_url.split("?")[0]} ({letzter!r})')
 
 
-def trello(pfad, **params):
+def trello(pfad, methode='GET', **params):
     q = urllib.parse.urlencode(params)
     auth = f'OAuth oauth_consumer_key="{os.environ["TRELLO_KEY"]}", oauth_token="{os.environ["TRELLO_TOKEN"]}"'
-    req = urllib.request.Request(f'{TRELLO}{pfad}?{q}', headers={'Authorization': auth, 'Accept': 'application/json'})
-    return _http(req)[0]
+    req = urllib.request.Request(f'{TRELLO}{pfad}?{q}', method=methode, headers={'Authorization': auth, 'Accept': 'application/json'})
+    return _http(req, versuche=1 if methode != 'GET' else 4)[0]
 
 
 class DB:
@@ -74,6 +75,11 @@ class DB:
             liste = ','.join(ids[i:i + 100])
             req = urllib.request.Request(f'{self.base}/{tabelle}?id=in.({liste})', method='DELETE', headers=dict(self.h, Prefer='return=minimal'))
             _http(req)
+
+    def patch(self, tabelle, filter_, werte):
+        req = urllib.request.Request(f'{self.base}/{tabelle}?{filter_}', method='PATCH', data=json.dumps(werte).encode(),
+                                     headers=dict(self.h, Prefer='return=minimal'))
+        _http(req)
 
     def delete_where(self, tabelle, filter_):
         req = urllib.request.Request(f'{self.base}/{tabelle}?{filter_}', method='DELETE', headers=dict(self.h, Prefer='return=minimal'))
@@ -409,6 +415,7 @@ def main():
     bekannt = {k['id'] for k in karten}
     db.upsert('case_work', [w for w in work if w['case_id'] in bekannt], 'id')
     n_teile = ersatzteile(db, jetzt)
+    n_tour = tour_kommentare(db)
     db.upsert('sync_state', [{'key': 'kommentare_seit', 'value': jetzt}, {'key': 'listen_seit', 'value': jetzt},
                              {'key': 'letzter_abgleich', 'value': jetzt}], 'key')
 
@@ -416,11 +423,39 @@ def main():
     zeile = (f'{len(karten)} Karten aus {len(partner)} Boards · {len(neue_kunden)} neue Kundenkonten · '
              f'{len(kunden_upd)} aktualisiert · {ohne} Karten ohne Kundenkonto')
     zeile += f' · {len(leer)} leere Konten zusammengeführt · {n_teile} Ersatzteile aus Kommentaren'
+    if n_tour: zeile += f' · {n_tour} Tour-Rückmeldungen nach Trello'
     print(zeile)
     print('::notice::' + zeile)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
             f.write('- ' + zeile + '\n')
+
+
+def tour_kommentare(db):
+    """Rückmeldungen aus der Techniker-Ansicht, die das Handy nicht selbst nach Trello schreiben konnte, als Kommentar nachtragen."""
+    try:
+        offen = db.select('tour_rueckmeldungen', 'id,card_id,status,notiz,zeit,touren(name,datum)',
+                          'trello_gesendet=is.null&card_id=not.is.null&status=neq.offen&order=zeit')
+    except RuntimeError as e:  # Tabelle fehlt (Migration 010 noch nicht angewendet)
+        print(f'::warning::Tour-Rückmeldungen nicht gelesen: {e}')
+        return 0
+    n = 0
+    for r in offen:
+        t = r.get('touren') or {}
+        zeit = datetime.fromisoformat(r['zeit'].replace('Z', '+00:00')).astimezone(ZoneInfo('Europe/Berlin')).strftime('%H:%M')
+        datum = ''
+        if t.get('datum'):
+            j, m, tg = t['datum'].split('-'); datum = f' ({tg}.{m}.{j})'
+        text = (f"Tour {t.get('name') or ''}{datum}: " + ('erledigt' if r['status'] == 'erledigt' else 'Kunde nicht angetroffen') +
+                f' um {zeit}' + (f" – {r['notiz']}" if r.get('notiz') else ''))
+        try:
+            trello(f"/cards/{r['card_id']}/actions/comments", methode='POST', text=text)
+        except RuntimeError as e:
+            print(f'::warning::Tour-Kommentar nicht nach Trello geschrieben (Token nur lesend?): {e}')
+            return n
+        db.patch('tour_rueckmeldungen', f"id=eq.{r['id']}", {'trello_gesendet': datetime.now(timezone.utc).isoformat()})
+        n += 1
+    return n
 
 
 def ersatzteile(db, jetzt):

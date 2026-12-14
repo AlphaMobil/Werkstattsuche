@@ -2373,8 +2373,13 @@
     <div class="tp-card">
       <div class="tp-header">
         <div class="tp-title">Neue Tour</div>
+        <div class="tp-modes" role="tablist">
+          <button type="button" class="active" data-mode="plan">Planer</button>
+          <button type="button" data-mode="woche">Woche</button>
+        </div>
         <button class="tp-close" id="tp-close-btn" type="button" aria-label="Schlie&szlig;en">&times;</button>
       </div>
+      <div id="tp-login-hint" class="tp-hint" hidden></div>
       <div class="tp-saved" id="tp-saved">
         <div class="tp-saved-head">
           <div class="tp-section-label" style="margin:0">Gespeicherte Touren <span id="tp-saved-count"></span></div>
@@ -2402,8 +2407,13 @@
           <input type="date" id="tp-tour-date" />
           <select id="tp-tour-driver"><option value="">Service-Partner: &ndash;</option></select>
         </div>
+        <div class="tp-meta-row tp-meta-small">
+          <label>Start <input type="time" id="tp-start-time" value="08:00" /></label>
+          <label>Min. je Stopp <input type="number" id="tp-dauer" value="45" min="5" max="480" step="5" /></label>
+          <label class="tp-check"><input type="checkbox" id="tp-return" checked /> Zur&uuml;ck zum Start</label>
+        </div>
       </div>
-      <div class="tp-sub">Adressen eintragen &ndash; die g&uuml;nstigste Reihenfolge wird automatisch berechnet. Die erste Adresse (S) ist der Startpunkt.</div>
+      <div class="tp-sub">Adressen eintragen &ndash; Reihenfolge und Uhrzeiten werden &uuml;ber das Stra&szlig;ennetz berechnet. Die erste Adresse (S) ist der Startpunkt. Je Stopp lassen sich Arbeitsdauer und Zeitfenster einstellen.</div>
       <div class="tp-section-label">Partner-Adressen &middot; Klick f&uuml;gt die Adresse als Stopp hinzu (auch mehrfach)</div>
       <div class="tp-partner-quick" id="tp-partner-quick"></div>
       <div class="tp-section-label">Stopps</div>
@@ -2420,11 +2430,13 @@
       <div class="tp-status" id="tp-status"></div>
       <div class="tp-results" id="tp-results">
         <div class="tp-stats">
-          <div><b id="tp-stat-km">&ndash;</b><span>Strecke (ca.)</span></div>
-          <div><b id="tp-stat-time">&ndash;</b><span>Fahrzeit (ca.)</span></div>
+          <div><b id="tp-stat-km">&ndash;</b><span>Strecke</span></div>
+          <div><b id="tp-stat-time">&ndash;</b><span>Fahrzeit</span></div>
+          <div><b id="tp-stat-end">&ndash;</b><span id="tp-stat-end-label">Tourende</span></div>
           <div><b id="tp-stat-stops">&ndash;</b><span>Stopps</span></div>
         </div>
-        <div class="tp-results-title">Empfohlene Reihenfolge</div>
+        <div id="tp-warn"></div>
+        <div class="tp-results-title">Tagesplan</div>
         <div id="tp-stops"></div>
         <div class="tp-total" id="tp-total"></div>
         <a class="tp-gmaps-btn" id="tp-gmaps-link" href="#" target="_blank" rel="noopener">Route in Google Maps &ouml;ffnen &amp; navigieren</a>
@@ -2432,10 +2444,13 @@
           <button class="tp-export-btn" id="tp-copy-btn" type="button">&#128203; Liste kopieren</button>
           <button class="tp-export-btn" id="tp-pdf-btn" type="button">&#128424;&#65039; Als PDF / drucken</button>
           <a class="tp-export-btn" id="tp-whatsapp-link" href="#" target="_blank" rel="noopener">&#128172; Per WhatsApp teilen</a>
+          <button class="tp-export-btn" id="tp-tech-btn" type="button">&#128241; Techniker-Link kopieren</button>
         </div>
+        <div class="tp-near" id="tp-near"></div>
       </div>
     </div>
   </div>
+  <div id="tp-week" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <!-- Microsoft-Anmeldung (für die Outlook-/Microsoft-365-Anbindung im Dashboard) -->
@@ -2444,6 +2459,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="crm/config.js"></script>
 <script src="crm/crm.js"></script>
+<link rel="stylesheet" href="touren/touren.css">
 <script>
   // Keine Kundendaten im Quelltext und keine Kopie im Browser: Die Werkstätten kommen nach der
   // CRM-Anmeldung aus Supabase (Tabelle werkstaetten, gepflegt im CRM unter „Werkstätten“).
@@ -4346,189 +4362,7 @@
     plzInputEl.focus();
   });
 
-  /* ---------- Tourenplaner ---------- */
-  var tpModal = document.getElementById('tour-planner-modal');
-  var tpBtn = document.getElementById('tour-planner-btn');
-  var tpCloseBtn = document.getElementById('tp-close-btn');
-  var tpAddrList = document.getElementById('tp-addr-list');
-  var tpAddAddrBtn = document.getElementById('tp-add-addr-btn');
-  var tpCalcBtn = document.getElementById('tp-calc-btn');
-  var tpStatusEl = document.getElementById('tp-status');
-  var tpResultsEl = document.getElementById('tp-results');
-  var tpStopsEl = document.getElementById('tp-stops');
-  var tpTotalEl = document.getElementById('tp-total');
-  var tpGmapsLink = document.getElementById('tp-gmaps-link');
-  var tpCopyBtn = document.getElementById('tp-copy-btn');
-  var tpPdfBtn = document.getElementById('tp-pdf-btn');
-  var tpWhatsappLink = document.getElementById('tp-whatsapp-link');
-  var tourRouteLayer = null;
-  var tpLastStops = [];
-  var tpLastTotalKm = 0;
-  var tpLastGmapsUrl = '#';
-  var tpLastRouteText = '';
-  var tpAddrLabels = {}; // Adresse -> Trello-Kartenname (für die Anzeige in der Reihenfolge)
-
-  function tpRenumberRows() {
-    tpAddrList.querySelectorAll('.tp-addr-row').forEach(function(row, i) {
-      var num = row.querySelector('.tp-addr-num');
-      num.textContent = i === 0 ? 'S' : String(i + 1);
-      num.classList.toggle('tp-start', i === 0);
-      num.title = i === 0 ? 'Startpunkt' : '';
-    });
-    var rows = tpAddrList.querySelectorAll('.tp-addr-row');
-    rows.forEach(function(row) {
-      var removeBtn = row.querySelector('.tp-addr-remove');
-      removeBtn.style.visibility = rows.length > 2 ? 'visible' : 'hidden';
-    });
-    tpSyncPartnerChipStates();
-  }
-
-  // Markiert jede Schnellauswahl-Chip, deren Adresse gerade irgendwo in der
-  // Adressliste steht, als aktiv (z.B. nach manuellem Löschen/Eintippen).
-  function tpSyncPartnerChipStates() {
-    var container = document.getElementById('tp-partner-quick');
-    if (!container) return;
-    var values = Array.prototype.map.call(
-      tpAddrList.querySelectorAll('.tp-addr-input'),
-      function(el) { return el.value.trim(); }
-    );
-    container.querySelectorAll('.tp-partner-chip').forEach(function(chip) {
-      var addr = chip.getAttribute('data-address') || '';
-      var n = addr ? values.filter(function(v) { return v === addr; }).length : 0;
-      chip.classList.toggle('tp-chip-active', n > 0);
-      var badge = chip.querySelector('.tp-chip-count');
-      if (badge) badge.textContent = n > 1 ? '×' + n : '';
-    });
-  }
-
-  function tpAddAddressRow(value) {
-    var row = document.createElement('div');
-    row.className = 'tp-addr-row';
-    row.innerHTML = '<span class="tp-addr-num"></span>' +
-      '<input type="text" class="tp-addr-input" placeholder="Stra&szlig;e, PLZ Ort" />' +
-      '<button type="button" class="tp-addr-remove" aria-label="Adresse entfernen">&times;</button>';
-    row.querySelector('.tp-addr-input').value = value || '';
-    row.querySelector('.tp-addr-input').addEventListener('input', tpSyncPartnerChipStates);
-    row.querySelector('.tp-addr-remove').addEventListener('click', function() {
-      if (tpAddrList.querySelectorAll('.tp-addr-row').length <= 2) return;
-      row.remove();
-      tpRenumberRows();
-    });
-    tpAddrList.appendChild(row);
-    tpRenumberRows();
-  }
-
-  function tpResetForm() {
-    tpAddrList.innerHTML = '';
-    tpAddAddressRow('');
-    tpAddAddressRow('');
-    tpStatusEl.textContent = '';
-    tpStatusEl.classList.remove('tp-error');
-    tpResultsEl.classList.remove('show');
-    tpStopsEl.innerHTML = '';
-    tpTotalEl.textContent = '';
-    tpGmapsLink.href = '#';
-    tpCalcBtn.disabled = false;
-    tpCalcBtn.textContent = 'Route berechnen';
-    if (tourRouteLayer) { tourRouteLayer.clearLayers(); }
-    var chip = document.getElementById('tp-map-chip');
-    if (chip) chip.classList.remove('show');
-    tpLastStops = [];
-    tpLastTotalKm = 0;
-    tpLastGmapsUrl = '#';
-    tpLastRouteText = '';
-    if (tpWhatsappLink) tpWhatsappLink.href = '#';
-  }
-
-  // Der Tourenplaner ist eine eigene Seite (Eingabe links, Karte rechts) statt eines Pop-ups.
-  function openTourPlanner() {
-    switchToTourView();
-  }
-  function closeTourPlanner() {
-    if (currentView === 'tour') switchToPlzView();
-  }
-
-  // Schnellauswahl: Partner als Chips, mehrfach anklickbar für eine Rundtour.
-  // Jeder Klick fügt die hinterlegte Partneradresse als weitere Station hinzu
-  // (erst die leeren Zeilen auffüllen, danach neue Zeilen anhängen); erneuter
-  // Klick auf eine bereits ausgewählte Chip entfernt die Adresse wieder.
-  function tpPopulatePartnerQuick() {
-    var container = document.getElementById('tp-partner-quick');
-    if (!container) return;
-    container.innerHTML = '';
-    Object.keys(defaultBases).forEach(function(partner) {
-      var base = defaultBases[partner] && defaultBases[partner][0];
-      if (!base) return;
-      var chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'tp-partner-chip';
-      chip.style.setProperty('--pcolor', partnerColors[partner] || '#5C6577');
-      chip.title = base.address;
-      chip.setAttribute('data-address', base.address);
-      chip.title = base.address + ' – Klick fügt die Adresse als Stopp hinzu';
-      chip.innerHTML = '<span class="tp-chip-dot"></span>' + escapeAttr(partner) + '<span class="tp-chip-count"></span>';
-      chip.addEventListener('click', function() {
-        tpAddQuickAddress(base.address);
-      });
-      container.appendChild(chip);
-    });
-  }
-  tpPopulatePartnerQuick();
-
-
-  // Partner-Kachel: Adresse als weiteren Stopp hinzufügen (beliebig oft). Entfernen über das × der Zeile.
-  function tpAddQuickAddress(address) {
-    if (!tpAddrList.children.length) tpResetForm();
-    var emptyInput = Array.prototype.filter.call(tpAddrList.querySelectorAll('.tp-addr-input'), function(el) {
-      return el.value.trim() === '';
-    })[0];
-    if (emptyInput) emptyInput.value = address;
-    else tpAddAddressRow(address);
-    tpSyncPartnerChipStates();
-  }
-
-  function tpToggleQuickAddress(address) {
-    if (!tpAddrList.children.length) tpResetForm();
-
-    // Bereits in der Liste? Dann abwählen (Zeile leeren bzw. entfernen).
-    var rows = Array.prototype.slice.call(tpAddrList.querySelectorAll('.tp-addr-row'));
-    var existingRow = rows.filter(function(row) {
-      return row.querySelector('.tp-addr-input').value.trim() === address;
-    })[0];
-    if (existingRow) {
-      if (rows.length > 2) {
-        existingRow.remove();
-        tpRenumberRows();
-      } else {
-        existingRow.querySelector('.tp-addr-input').value = '';
-        tpSyncPartnerChipStates();
-      }
-      return;
-    }
-
-    // Sonst: erste leere Zeile befüllen, sonst neue Zeile anhängen.
-    var emptyRow = rows.filter(function(row) {
-      return row.querySelector('.tp-addr-input').value.trim() === '';
-    })[0];
-    if (emptyRow) {
-      emptyRow.querySelector('.tp-addr-input').value = address;
-      tpSyncPartnerChipStates();
-    } else {
-      tpAddAddressRow(address);
-    }
-  }
-
-  tpBtn.addEventListener('click', openTourPlanner);
-  var tpBtnHeader = document.getElementById('tour-planner-btn-header');
-  if (tpBtnHeader) tpBtnHeader.addEventListener('click', openTourPlanner);
-  tpCloseBtn.addEventListener('click', closeTourPlanner);
-  tpModal.addEventListener('click', function(e) {
-    if (e.target === tpModal && currentView !== 'tour') closeTourPlanner();
-  });
-  tpAddAddrBtn.addEventListener('click', function() { tpAddAddressRow(''); });
-  var tpResetBtn = document.getElementById('tp-reset-btn');
-  if (tpResetBtn) tpResetBtn.addEventListener('click', tpResetForm);
-
+  /* ---------- Tourenplaner: Code in touren/touren.js (window.AMTOUR) ---------- */
   // Adressen per LocationIQ-Freitextsuche geocodieren (anders als die PLZ-Ortung:
   // hier wird die komplette Adresse gesucht, nicht nur die Postleitzahl).
   function geocodeAddressTextRaw(address) {
@@ -4594,697 +4428,6 @@
     });
   }
 
-  // Adressen nacheinander geocodieren (mit Pause zwischen Anfragen, LocationIQ Free-Plan: 2/Sek.)
-  function geocodeAddressesSequential(addresses, onProgress) {
-    var results = [];
-    var i = 0;
-    function next() {
-      if (i >= addresses.length) return Promise.resolve(results);
-      return geocodeAddressText(addresses[i]).then(function(coord) {
-        results.push(coord);
-        i++;
-        if (onProgress) onProgress(i, addresses.length);
-        if (i >= addresses.length) return results;
-        return new Promise(function(resolve) {
-          setTimeout(function() { resolve(next()); }, 600);
-        });
-      });
-    }
-    return next();
-  }
-
-  function tpRouteDistance(points, order) {
-    var total = 0;
-    for (var i = 0; i < order.length - 1; i++) {
-      total += haversineKm(points[order[i]].lat, points[order[i]].lon, points[order[i + 1]].lat, points[order[i + 1]].lon);
-    }
-    return total;
-  }
-
-  function tpNearestNeighborOrder(points) {
-    var n = points.length;
-    var visited = new Array(n).fill(false);
-    var order = [0];
-    visited[0] = true;
-    for (var step = 1; step < n; step++) {
-      var last = order[order.length - 1];
-      var bestIdx = -1, bestDist = Infinity;
-      for (var j = 0; j < n; j++) {
-        if (visited[j]) continue;
-        var d = haversineKm(points[last].lat, points[last].lon, points[j].lat, points[j].lon);
-        if (d < bestDist) { bestDist = d; bestIdx = j; }
-      }
-      order.push(bestIdx);
-      visited[bestIdx] = true;
-    }
-    return order;
-  }
-
-  // 2-opt-Verbesserung der Route (Startpunkt an Position 0 bleibt fix, da es sich um
-  // eine einmalige Tour und keine Rundreise zurück zum Start handelt).
-  function tpTwoOptImprove(points, initialOrder) {
-    var best = initialOrder.slice();
-    var improved = true;
-    while (improved) {
-      improved = false;
-      for (var i = 1; i < best.length - 2; i++) {
-        for (var k = i + 1; k < best.length - 1; k++) {
-          var candidate = best.slice(0, i).concat(best.slice(i, k + 1).reverse(), best.slice(k + 1));
-          if (tpRouteDistance(points, candidate) < tpRouteDistance(points, best) - 1e-9) {
-            best = candidate;
-            improved = true;
-          }
-        }
-      }
-    }
-    return best;
-  }
-
-  function tpRenderResults(addresses, points, order) {
-    tpStopsEl.innerHTML = '';
-    var totalKm = 0;
-    var latlngs = [];
-    var stopsData = [];
-    if (tourRouteLayer) { tourRouteLayer.clearLayers(); } else { tourRouteLayer = L.layerGroup().addTo(map); }
-
-    order.forEach(function(idx, pos) {
-      var pt = points[idx];
-      latlngs.push([pt.lat, pt.lon]);
-      var legKm = 0;
-      if (pos > 0) {
-        var prevPt = points[order[pos - 1]];
-        legKm = haversineKm(prevPt.lat, prevPt.lon, pt.lat, pt.lon);
-        totalKm += legKm;
-      }
-      stopsData.push({ num: pos + 1, addr: addresses[idx], legKm: pos === 0 ? null : legKm });
-      var stopDiv = document.createElement('div');
-      stopDiv.className = 'tp-stop';
-      stopDiv.innerHTML =
-        '<div class="tp-stop-num"' + (pos === 0 ? ' style="background:#1d9e75;color:#fff"' : '') + '>' + (pos === 0 ? 'S' : (pos + 1)) + '</div>' +
-        '<div class="tp-stop-info">' +
-          '<div class="tp-stop-addr">' + escapeAttr(addresses[idx]) + '</div>' +
-          (tpAddrLabels[addresses[idx]] ? '<div class="tp-stop-card">' + escapeAttr(tpAddrLabels[addresses[idx]]) + '</div>' : '') +
-          '<div class="tp-stop-leg">' + (pos === 0 ? 'Startpunkt' : ('+' + legKm.toFixed(1) + ' km Luftlinie ab vorherigem Stopp')) + '</div>' +
-        '</div>';
-      tpStopsEl.appendChild(stopDiv);
-
-      L.marker([pt.lat, pt.lon], {
-        icon: L.divIcon({
-          className: 'tp-route-marker',
-          html: '<div style="background:' + (pos === 0 ? '#1d9e75' : '#004177') + ';color:#fff;border:3px solid #fff;border-radius:50%;width:30px;height:30px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-family:\'JetBrains Mono\',monospace;font-size:12px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,0.3);">' + (pos === 0 ? 'S' : (pos + 1)) + '</div>',
-          iconSize: [30, 30],
-          iconAnchor: [15, 15]
-        })
-      }).addTo(tourRouteLayer).bindTooltip(addresses[idx]);
-    });
-
-    L.polyline(latlngs, { color: '#ffffff', weight: 9, opacity: 0.9 }).addTo(tourRouteLayer);
-    L.polyline(latlngs, { color: '#004177', weight: 4, opacity: 0.95 }).addTo(tourRouteLayer);
-    map.invalidateSize();
-    map.fitBounds(L.latLngBounds(latlngs), { padding: [50, 50] });
-
-    // Kennzahlen: Straßenkilometer grob aus der Luftlinie geschätzt (Faktor 1,3), Fahrzeit bei ca. 70 km/h
-    var roadKm = totalKm * 1.3;
-    var mins = Math.round(roadKm / 70 * 60);
-    document.getElementById('tp-stat-km').textContent = Math.round(roadKm) + ' km';
-    document.getElementById('tp-stat-time').textContent = Math.floor(mins / 60) + ':' + String(mins % 60).padStart(2, '0') + ' h';
-    document.getElementById('tp-stat-stops').textContent = String(order.length);
-    var chip = document.getElementById('tp-map-chip');
-    document.getElementById('tp-map-chip-text').textContent = 'Optimierte Reihenfolge · ca. ' + Math.round(roadKm) + ' km';
-    chip.classList.add('show');
-
-    tpTotalEl.textContent = 'Geschätzte Gesamtstrecke: ca. ' + totalKm.toFixed(1) + ' km Luftlinie (Richtwert zur Reihenfolge)';
-
-    var origin = points[order[0]].lat + ',' + points[order[0]].lon;
-    var destination = points[order[order.length - 1]].lat + ',' + points[order[order.length - 1]].lon;
-    var middle = order.slice(1, -1).map(function(idx) {
-      return points[idx].lat + ',' + points[idx].lon;
-    }).join('|');
-    var gmapsUrl = 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(origin) +
-      '&destination=' + encodeURIComponent(destination) +
-      (middle ? '&waypoints=' + encodeURIComponent(middle) : '') +
-      '&travelmode=driving';
-    tpGmapsLink.href = gmapsUrl;
-
-    tpLastStops = stopsData;
-    tpLastTotalKm = totalKm;
-    tpLastGmapsUrl = gmapsUrl;
-    tpLastRouteText = tpBuildRouteText(stopsData, totalKm, gmapsUrl);
-    if (tpWhatsappLink) tpWhatsappLink.href = 'https://wa.me/?text=' + encodeURIComponent(tpLastRouteText);
-
-    tpResultsEl.classList.add('show');
-  }
-
-  // Einfacher Text-Export der Route (für Zwischenablage & WhatsApp/SMS).
-  function tpBuildRouteText(stops, totalKm, gmapsUrl) {
-    var lines = ['Tourenplan – Alpha-Mobil', new Date().toLocaleString('de-DE'), ''];
-    stops.forEach(function(s) {
-      lines.push(s.num + '. ' + s.addr + (s.num === 1 ? ' (Start)' : (' – +' + s.legKm.toFixed(1) + ' km')));
-    });
-    lines.push('');
-    lines.push('Geschätzte Gesamtstrecke: ca. ' + totalKm.toFixed(1) + ' km Luftlinie');
-    if (gmapsUrl) {
-      lines.push('');
-      lines.push('Route in Google Maps: ' + gmapsUrl);
-    }
-    return lines.join('\n');
-  }
-
-  // Druckfreundliches HTML für den PDF-Export (über den Browser-Druckdialog "Als PDF speichern").
-  // Alpha-Mobil-Logo als Data-URI (klein gerechnet, ca. 28 KB), damit das
-  // PDF/Druckfenster ohne externen Dateizugriff funktioniert.
-  var TP_PDF_LOGO_BASE64 = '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';
-
-  // Layout orientiert sich an der offiziellen Alpha-Mobil-Tourenplan-Vorlage
-  // (Navy-Kopf-/Fu\u00dfleiste, nummerierte Abschnitte "01"/"02", Tabelle mit
-  // Navy-Kopfzeile, Kennzahlen-Box, Notizfeld mit Unterschriftslinie).
-  function tpBuildPrintHtml(stops, totalKm, gmapsUrl) {
-    var rows = stops.map(function(s) {
-      return '<tr><td class="num">' + s.num + '</td><td>' + escapeAttr(s.addr) +
-        (s.num === 1 ? ' <em>(Start)</em>' : '') + '</td><td class="leg">' +
-        (s.legKm == null ? 'Start' : s.legKm.toFixed(1).replace('.', ',')) + '</td></tr>';
-    }).join('');
-    var today = new Date().toLocaleDateString('de-DE');
-    var totalFmt = totalKm.toFixed(1).replace('.', ',');
-    return '<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><title>Tourenplan \u2013 Alpha-Mobil</title>' +
-      '<style>' +
-      '@page{margin:0;}' +
-      '*{box-sizing:border-box;}' +
-      'body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#1A2B3F;background:#fff;}' +
-      '.tp-pdf-bar{height:10px;background:#112C47;}' +
-      '.tp-pdf-page{padding:26px 40px 18px;}' +
-      '.tp-pdf-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}' +
-      '.tp-pdf-top img{height:30px;display:block;}' +
-      '.tp-pdf-tag{font-size:11px;font-weight:700;letter-spacing:.06em;color:#112C47;}' +
-      'h1{font-size:40px;margin:0;color:#112C47;font-weight:800;letter-spacing:-.01em;}' +
-      '.tp-pdf-sub{color:#667085;font-size:13px;margin:4px 0 22px;}' +
-      '.tp-meta{display:flex;gap:18px;margin-bottom:26px;}' +
-      '.tp-meta-box{flex:1;}' +
-      '.tp-meta-label{font-size:10px;font-weight:700;letter-spacing:.05em;color:#667085;margin-bottom:6px;}' +
-      '.tp-meta-value{background:#F2F6F9;border-radius:6px;padding:10px 12px;font-size:13px;min-height:16px;color:#1A2B3F;}' +
-      '.tp-section{display:flex;align-items:baseline;gap:10px;margin:28px 0 12px;}' +
-      '.tp-section-num{font-size:15px;font-weight:800;color:#112C47;}' +
-      '.tp-section-title{font-size:19px;font-weight:800;color:#112C47;}' +
-      '.tp-section-aside{margin-left:auto;font-size:11.5px;color:#667085;}' +
-      '.tp-section-aside a{color:#667085;}' +
-      'table{width:100%;border-collapse:collapse;border-radius:8px;overflow:hidden;}' +
-      'thead td{background:#112C47;color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;padding:10px 14px;}' +
-      'thead td.leg,td.leg{text-align:right;}' +
-      'tbody tr:nth-child(odd){background:#F2F6F9;}' +
-      'td{padding:11px 14px;font-size:13px;vertical-align:middle;}' +
-      'td.num{width:28px;font-weight:800;color:#112C47;}' +
-      'td.leg{color:#1A2B3F;white-space:nowrap;}' +
-      '.tp-total-box{margin-top:16px;background:#F2F6F9;border-radius:8px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;}' +
-      '.tp-total-label{font-size:10.5px;font-weight:700;letter-spacing:.05em;color:#667085;margin-bottom:4px;}' +
-      '.tp-total-value{font-size:26px;font-weight:800;color:#112C47;}' +
-      '.tp-total-value span{font-size:14px;font-weight:600;color:#667085;margin-left:4px;}' +
-      '.tp-total-link{font-size:11.5px;max-width:320px;text-align:right;word-break:break-all;}' +
-      'a{color:#004177;}' +
-      '.tp-notes-box{background:#F2F6F9;border-radius:8px;min-height:120px;padding:14px;}' +
-      '.tp-sign-row{display:flex;gap:24px;margin-top:26px;}' +
-      '.tp-sign-col{flex:1;}' +
-      '.tp-sign-line{border-top:1px solid #1A2B3F;margin-top:30px;padding-top:4px;font-size:10.5px;color:#667085;}' +
-      '.tp-pdf-footer{margin-top:30px;padding-top:12px;border-top:1px solid #E2E5EA;display:flex;justify-content:space-between;font-size:10.5px;color:#667085;}' +
-      '@media print{ a{ color:#112C47; } .tp-notes-box,.tp-total-box,table{break-inside:avoid;} }' +
-      '</style></head><body>' +
-      '<div class="tp-pdf-bar"></div>' +
-      '<div class="tp-pdf-page">' +
-        '<div class="tp-pdf-top">' +
-          (TP_PDF_LOGO_BASE64 ? '<img src="data:image/png;base64,' + TP_PDF_LOGO_BASE64 + '" alt="Alpha-Mobil" />' : '<div></div>') +
-          '<div class="tp-pdf-tag">SERVICE &amp; LOGISTIK</div>' +
-        '</div>' +
-        '<h1>Tourenplan</h1>' +
-        '<div class="tp-pdf-sub">Route, Etappen und Notizen auf einen Blick.</div>' +
-        '<div class="tp-meta">' +
-          '<div class="tp-meta-box"><div class="tp-meta-label">TOUR / BEZEICHNUNG</div><div class="tp-meta-value">&nbsp;</div></div>' +
-          '<div class="tp-meta-box"><div class="tp-meta-label">DATUM</div><div class="tp-meta-value">' + today + '</div></div>' +
-          '<div class="tp-meta-box"><div class="tp-meta-label">FAHRER / IN</div><div class="tp-meta-value">&nbsp;</div></div>' +
-        '</div>' +
-        '<div class="tp-section"><span class="tp-section-num">01</span><span class="tp-section-title">Stopps &amp; Etappen</span>' +
-          '<span class="tp-section-aside">' + stops.length + ' Stopps</span></div>' +
-        '<table><thead><tr><td class="num">#</td><td>ADRESSE / ZIEL</td><td class="leg">ETAPPE (KM)</td></tr></thead>' +
-          '<tbody>' + rows + '</tbody></table>' +
-        '<div class="tp-total-box">' +
-          '<div><div class="tp-total-label">GESCH&Auml;TZTE GESAMTSTRECKE</div>' +
-            '<div class="tp-total-value">' + totalFmt + ' km <span>Luftlinie</span></div></div>' +
-          (gmapsUrl ? '<div class="tp-total-link">Google-Maps-Route:<br><a href="' + gmapsUrl + '">' + gmapsUrl + '</a></div>' : '') +
-        '</div>' +
-        '<div class="tp-section"><span class="tp-section-num">02</span><span class="tp-section-title">Notizen</span></div>' +
-        '<div class="tp-notes-box">&nbsp;</div>' +
-        '<div class="tp-sign-row">' +
-          '<div class="tp-sign-col"><div class="tp-sign-line">UNTERSCHRIFT</div></div>' +
-          '<div class="tp-sign-col" style="max-width:160px;"><div class="tp-sign-line">DATUM</div></div>' +
-        '</div>' +
-        '<div class="tp-pdf-footer">' +
-          '<span>Alpha-Mobil Vertriebsg. mbH &middot; Tangstedter Landstra&szlig;e 561 &middot; 22851 Norderstedt &middot; Tel. 040 33463740 &middot; shop@alpha-mobil.com</span>' +
-          '<span>01 / 01</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="tp-pdf-bar"></div>' +
-      '</body></html>';
-  }
-
-  function tpFallbackCopy(text, done) {
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.left = '-9999px';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    try { document.execCommand('copy'); done(); } catch (e) { /* ignore */ }
-    document.body.removeChild(ta);
-  }
-
-  if (tpCopyBtn) {
-    tpCopyBtn.addEventListener('click', function() {
-      if (!tpLastRouteText) return;
-      var original = tpCopyBtn.textContent;
-      var showDone = function() {
-        tpCopyBtn.textContent = '✓ Kopiert';
-        setTimeout(function() { tpCopyBtn.textContent = original; }, 1600);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(tpLastRouteText).then(showDone).catch(function() {
-          tpFallbackCopy(tpLastRouteText, showDone);
-        });
-      } else {
-        tpFallbackCopy(tpLastRouteText, showDone);
-      }
-    });
-  }
-
-  if (tpPdfBtn) {
-    tpPdfBtn.addEventListener('click', function() {
-      if (!tpLastStops.length) return;
-      var w = window.open('', '_blank');
-      if (!w) {
-        alert('Pop-up wurde blockiert. Bitte Pop-ups für diese Seite erlauben und erneut versuchen.');
-        return;
-      }
-      var html = tpBuildPrintHtml(tpLastStops, tpLastTotalKm, tpLastGmapsUrl);
-      w.document.open();
-      w.document.write(html);
-      w.document.close();
-      setTimeout(function() { w.focus(); w.print(); }, 300);
-    });
-  }
-
-  tpCalcBtn.addEventListener('click', function() {
-    var inputs = Array.prototype.slice.call(tpAddrList.querySelectorAll('.tp-addr-input'));
-    var addresses = inputs.map(function(inp) { return inp.value.trim(); });
-
-    if (addresses.some(function(a) { return !a; })) {
-      tpStatusEl.textContent = 'Bitte alle Adressfelder ausfüllen oder leere Felder entfernen.';
-      tpStatusEl.classList.add('tp-error');
-      return;
-    }
-    if (addresses.length < 2) {
-      tpStatusEl.textContent = 'Bitte mindestens 2 Adressen eingeben.';
-      tpStatusEl.classList.add('tp-error');
-      return;
-    }
-
-    tpStatusEl.classList.remove('tp-error');
-    tpCalcBtn.disabled = true;
-    tpCalcBtn.textContent = 'Route wird berechnet…';
-    tpResultsEl.classList.remove('show');
-
-    geocodeAddressesSequential(addresses, function(done, total) {
-      tpStatusEl.textContent = 'Adresse ' + done + ' von ' + total + ' wird gesucht…';
-    }).then(function(points) {
-      var failedIdx = points.findIndex(function(p) { return !p; });
-      if (failedIdx !== -1) {
-        tpStatusEl.textContent = 'Adresse "' + addresses[failedIdx] + '" konnte nicht gefunden werden. Bitte prüfen und erneut versuchen.';
-        tpStatusEl.classList.add('tp-error');
-        tpCalcBtn.disabled = false;
-        tpCalcBtn.textContent = 'Route berechnen';
-        return;
-      }
-      var order = tpNearestNeighborOrder(points);
-      order = tpTwoOptImprove(points, order);
-      tpStatusEl.textContent = '';
-      tpCalcBtn.disabled = false;
-      tpCalcBtn.textContent = 'Route neu berechnen';
-      tpRenderResults(addresses, points, order);
-    });
-  });
-
-  /* ---------- Gespeicherte Touren (für das ganze Team, im Google-Skript der To-dos) ---------- */
-  var tours = [];
-  var toursLoaded = false, toursLoading = false, toursError = '';
-  var currentTourId = '';
-  var tourFilter = 'upcoming';
-  var TOURS_CACHE_KEY = 'toursCacheV1';
-  try { tours = JSON.parse(localStorage.getItem(TOURS_CACHE_KEY) || '[]') || []; } catch (e) { tours = []; }
-
-  function toursRequest(method, payload) {
-    var url = getTodoUrl();
-    if (!url) return Promise.reject(new Error('Kein Google-Skript verbunden (Einstellungen → To-dos)'));
-    var opts;
-    if (method === 'GET') { url += (url.indexOf('?') === -1 ? '?' : '&') + 'type=tours'; opts = { cache: 'no-store' }; }
-    else opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) };
-    return fetch(url, opts).then(function(res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(function(data) {
-      if (data && data.error) {
-        if (payload && payload.action === 'tour_save' && (data.error === 'not_found' || data.error === 'unknown_action')) throw new Error(TOURS_OUTDATED);
-        throw new Error(data.error === 'unauthorized' ? 'Zugriff verweigert' : data.error);
-      }
-      return data;
-    });
-  }
-  var TOURS_OUTDATED = 'Das Google-Skript kennt noch keine Touren – bitte die neue Version des Skripts bereitstellen.';
-  function loadTours() {
-    if (toursLoading) return;
-    toursLoading = true;
-    toursRequest('GET').then(function(data) {
-      if (!data || !Array.isArray(data.tours)) throw new Error(TOURS_OUTDATED);
-      tours = data.tours;
-      toursLoaded = true; toursError = '';
-      try { localStorage.setItem(TOURS_CACHE_KEY, JSON.stringify(tours)); } catch (e) {}
-    }).catch(function(err) {
-      toursError = err.message;
-    }).then(function() {
-      toursLoading = false;
-      renderSavedTours();
-    });
-  }
-
-  function tourTodayStr() {
-    var d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-  function fmtTourDate(iso) {
-    if (!iso) return 'ohne Datum';
-    var p = iso.split('-');
-    if (p.length !== 3) return iso;
-    var d = new Date(+p[0], +p[1] - 1, +p[2]);
-    return d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
-  }
-  // Touren wandern 7 Tage nach ihrem Datum ins Archiv (ohne Datum: 7 Tage nach der letzten Änderung)
-  var TOUR_ARCHIVE_DAYS = 7;
-  function isArchivedTour(t) {
-    var limit = Date.now() - TOUR_ARCHIVE_DAYS * 86400000;
-    if (t.date) {
-      var p = t.date.split('-');
-      var end = new Date(+p[0], +p[1] - 1, +p[2], 23, 59, 59).getTime();
-      return !isNaN(end) && end < limit;
-    }
-    var changed = new Date(t.updatedAt || t.createdAt || '').getTime();
-    return !isNaN(changed) && changed < limit;
-  }
-
-  function renderSavedTours() {
-    var list = document.getElementById('tp-saved-list');
-    if (!list) return;
-    var today = tourTodayStr();
-    var me = (typeof myName === 'function') ? myName() : '';
-    var archivedCount = tours.filter(isArchivedTour).length;
-    var ac = document.getElementById('tp-archive-count');
-    if (ac) ac.textContent = archivedCount ? '(' + archivedCount + ')' : '';
-    var shown = tours.filter(function(t) {
-      var arch = isArchivedTour(t);
-      if (tourFilter === 'archive') return arch;
-      if (arch && t.id !== currentTourId) return false;
-      if (tourFilter === 'upcoming') return !t.date || t.date >= today;
-      if (tourFilter === 'mine') return me && (sameName(t.driver, me) || sameName(t.createdBy, me));
-      return true;
-    }).sort(function(a, b) {
-      var fa = !a.date || a.date >= today, fb = !b.date || b.date >= today;
-      if (fa !== fb) return fa ? -1 : 1;
-      var da = a.date || '9999', db = b.date || '9999';
-      return fa ? da.localeCompare(db) : db.localeCompare(da);
-    });
-    var activeCount = tours.length - archivedCount;
-    document.getElementById('tp-saved-count').textContent = activeCount ? '(' + activeCount + ')' : '';
-    var html = shown.map(function(t) {
-      var bits = [fmtTourDate(t.date)];
-      if (t.driver) bits.push(t.driver);
-      bits.push((t.stops || []).length + ' Stopps');
-      if (t.totalKm) bits.push('ca. ' + Math.round(t.totalKm) + ' km');
-      var past = t.date && t.date < today;
-      return '<button type="button" class="tp-saved-item' + (t.id === currentTourId ? ' active' : '') + (past ? ' past' : '') + '" data-tour="' + escHtml(t.id) + '">' +
-        '<b>' + escHtml(t.name || 'Tour') + '</b><small>' + escHtml(bits.join(' · ')) + '</small></button>';
-    }).join('');
-    if (!html) {
-      html = '<div class="tp-saved-empty">' + escHtml(toursError || (toursLoading && !toursLoaded ? 'Touren werden geladen …' :
-        (tourFilter === 'upcoming' ? 'Keine kommenden Touren.' : tourFilter === 'mine' ? 'Noch keine eigenen Touren.' : tourFilter === 'archive' ? 'Das Archiv ist leer. Touren landen hier 7 Tage nach ihrem Datum.' : 'Keine aktuellen Touren.'))) + '</div>';
-    } else if (toursError) {
-      html = '<div class="tp-saved-empty">' + escHtml(toursError) + '</div>' + html;
-    }
-    list.innerHTML = html;
-    list.querySelectorAll('[data-tour]').forEach(function(b) {
-      b.addEventListener('click', function() { openSavedTour(b.getAttribute('data-tour')); });
-    });
-    document.getElementById('tp-delete-btn').style.display = currentTourId ? '' : 'none';
-    document.getElementById('tp-save-btn').textContent = currentTourId ? 'Änderungen speichern' : 'Tour speichern';
-    document.querySelector('#tour-planner-modal .tp-title').textContent = currentTourId ? (document.getElementById('tp-tour-name').value || 'Tour') : 'Neue Tour';
-  }
-
-  function fillTourDriverOptions() {
-    var sel = document.getElementById('tp-tour-driver');
-    if (!sel || sel.options.length > 1) return;
-    var html = '<option value="">Service-Partner: –</option>' +
-      Object.keys(defaultBases).map(function(n) { return '<option>' + escHtml(n) + '</option>'; }).join('');
-    sel.innerHTML = html;
-  }
-  function setTourDriver(v) {
-    var sel = document.getElementById('tp-tour-driver');
-    fillTourDriverOptions();
-    if (v && !Array.prototype.some.call(sel.options, function(o) { return o.value === v; })) {
-      var o = document.createElement('option'); o.textContent = v; sel.appendChild(o);
-    }
-    sel.value = v || '';
-  }
-
-  function newTour() {
-    currentTourId = '';
-    document.getElementById('tp-tour-name').value = '';
-    document.getElementById('tp-tour-date').value = '';
-    setTourDriver('');
-    tpResetForm();
-    renderSavedTours();
-  }
-
-  function openSavedTour(id) {
-    var t = tours.filter(function(x) { return x.id === id; })[0];
-    if (!t) return;
-    currentTourId = t.id;
-    document.getElementById('tp-tour-name').value = t.name || '';
-    document.getElementById('tp-tour-date').value = t.date || '';
-    setTourDriver(t.driver || '');
-    tpResetForm();
-    tpAddrList.innerHTML = '';
-    var stops = t.stops || [];
-    stops.forEach(function(a) { tpAddAddressRow(a); });
-    while (tpAddrList.querySelectorAll('.tp-addr-row').length < 2) tpAddAddressRow('');
-    renderSavedTours();
-    if (stops.length >= 2) tpCalcBtn.click();
-  }
-
-  function saveCurrentTour() {
-    var name = document.getElementById('tp-tour-name').value.trim();
-    var inputs = Array.prototype.map.call(tpAddrList.querySelectorAll('.tp-addr-input'), function(el) { return el.value.trim(); }).filter(Boolean);
-    if (!inputs.length) { tpStatusEl.textContent = 'Bitte zuerst Adressen eintragen.'; tpStatusEl.classList.add('tp-error'); return; }
-    if (!name) { document.getElementById('tp-tour-name').focus(); tpStatusEl.textContent = 'Bitte einen Tournamen eingeben.'; tpStatusEl.classList.add('tp-error'); return; }
-    // Wurde die Route für genau diese Adressen berechnet, die optimierte Reihenfolge speichern
-    var optimized = tpLastStops.map(function(x) { return x.addr; });
-    var sameSet = optimized.length === inputs.length && optimized.slice().sort().join('\n') === inputs.slice().sort().join('\n');
-    var tour = {
-      id: currentTourId || '',
-      name: name,
-      date: document.getElementById('tp-tour-date').value || '',
-      driver: document.getElementById('tp-tour-driver').value || '',
-      stops: sameSet ? optimized : inputs,
-      totalKm: sameSet ? Math.round(tpLastTotalKm * 1.3) : 0,
-      gmapsUrl: sameSet && tpLastGmapsUrl !== '#' ? tpLastGmapsUrl : ''
-    };
-    var btn = document.getElementById('tp-save-btn');
-    btn.disabled = true; btn.textContent = 'Wird gespeichert …';
-    tpStatusEl.classList.remove('tp-error');
-    var by = (typeof myName === 'function' && myName()) || '';
-    toursRequest('POST', { action: 'tour_save', tour: tour, by: by }).then(function(data) {
-      if (!data || !data.tour) throw new Error(TOURS_OUTDATED);
-      var saved = data.tour;
-      tours = tours.filter(function(x) { return x.id !== saved.id; }).concat([saved]);
-      currentTourId = saved.id;
-      try { localStorage.setItem(TOURS_CACHE_KEY, JSON.stringify(tours)); } catch (e) {}
-      tpStatusEl.textContent = '✓ Tour gespeichert – für alle im Team sichtbar.';
-    }).catch(function(err) {
-      tpStatusEl.textContent = 'Speichern fehlgeschlagen: ' + err.message;
-      tpStatusEl.classList.add('tp-error');
-    }).then(function() {
-      btn.disabled = false;
-      renderSavedTours();
-    });
-  }
-
-  function deleteCurrentTour() {
-    if (!currentTourId) return;
-    var t = tours.filter(function(x) { return x.id === currentTourId; })[0];
-    if (!confirm('Tour „' + ((t && t.name) || 'Tour') + '“ für alle löschen?')) return;
-    var id = currentTourId;
-    toursRequest('POST', { action: 'tour_delete', id: id }).then(function() {
-      tours = tours.filter(function(x) { return x.id !== id; });
-      try { localStorage.setItem(TOURS_CACHE_KEY, JSON.stringify(tours)); } catch (e) {}
-      newTour();
-      tpStatusEl.textContent = 'Tour gelöscht.';
-    }).catch(function(err) {
-      tpStatusEl.textContent = 'Löschen fehlgeschlagen: ' + err.message;
-      tpStatusEl.classList.add('tp-error');
-    });
-  }
-
-  document.getElementById('tp-new-tour').addEventListener('click', newTour);
-  document.getElementById('tp-save-btn').addEventListener('click', saveCurrentTour);
-  document.getElementById('tp-delete-btn').addEventListener('click', deleteCurrentTour);
-  document.getElementById('tp-tour-name').addEventListener('input', function() { if (currentTourId) renderSavedTours(); });
-  document.querySelectorAll('#tp-saved-filter button').forEach(function(b) {
-    b.addEventListener('click', function() {
-      tourFilter = b.getAttribute('data-f');
-      document.querySelectorAll('#tp-saved-filter button').forEach(function(x) { x.classList.toggle('active', x === b); });
-      renderSavedTours();
-    });
-  });
-  setInterval(function() { if (currentView === 'tour') loadTours(); }, 2 * 60 * 1000);
-
-  /* ---------- Tour aus einer Trello-Liste übernehmen (Board Norderstedt, Listen "KW …") ----------
-     Liest die Karten der gewählten Liste, holt die Adresse aus der Beschreibung
-     (Felder "Strasse:", "PLZ:", "Ort:" – Wert in derselben oder der nächsten Zeile)
-     und legt daraus eine Tour an. Start ist der Standort Norderstedt (Partner Alex). */
-  var TOUR_TRELLO_BOARD_RE = /norderstedt/i;
-  var TOUR_TRELLO_LIST_RE = /^\s*KW\s*\d+/i;
-  var TOUR_START_PARTNER = 'Alex';
-
-  function tourTrelloBoard() {
-    var ids = Object.keys(trelloBoardLists || {});
-    for (var i = 0; i < ids.length; i++) if (TOUR_TRELLO_BOARD_RE.test(trelloBoardLists[ids[i]].name || '')) return { id: ids[i], board: trelloBoardLists[ids[i]] };
-    return null;
-  }
-  function fillTrelloTourLists() {
-    var sel = document.getElementById('tp-trello-list');
-    if (!sel) return;
-    var b = tourTrelloBoard();
-    if (!b) {
-      sel.innerHTML = '<option value="">' + (Object.keys(trelloBoardLists || {}).length ? 'Board „Norderstedt“ nicht gefunden' : 'Trello wird geladen …') + '</option>';
-      return;
-    }
-    var prev = sel.value;
-    var kw = (b.board.lists || []).filter(function(l) { return TOUR_TRELLO_LIST_RE.test(l.name || ''); });
-    var tourLike = kw.filter(function(l) { return /tour|montag|dienstag|mittwoch|donnerstag|freitag|samstag|\d{1,2}\.\d{1,2}/i.test(l.name); });
-    var others = kw.filter(function(l) { return tourLike.indexOf(l) === -1; });
-    var opt = function(l) { return '<option value="' + escHtml(l.id) + '">' + escHtml(l.name) + '</option>'; };
-    sel.innerHTML = '<option value="">KW-Liste wählen …</option>' +
-      (tourLike.length ? '<optgroup label="Touren">' + tourLike.map(opt).join('') + '</optgroup>' : '') +
-      (others.length ? '<optgroup label="Weitere KW-Listen">' + others.map(opt).join('') + '</optgroup>' : '');
-    if (prev) sel.value = prev;
-  }
-
-  // Wert zu einem Feld in der Beschreibung: "Strasse: Musterweg 1" oder "Strasse:\nMusterweg 1"
-  function cardField(lines, re) {
-    for (var i = 0; i < lines.length; i++) {
-      var m = lines[i].match(re);
-      if (!m) continue;
-      if (m[1] && m[1].trim()) return m[1].trim();
-      for (var j = i + 1; j < lines.length && j <= i + 2; j++) {
-        var v = lines[j].trim();
-        if (!v) continue;
-        if (/^[A-Za-zÄÖÜäöüß.\- ]{2,30}:\s*$/.test(v)) return '';
-        return v;
-      }
-      return '';
-    }
-    return '';
-  }
-  function parseCardAddress(card) {
-    var desc = String(card.desc || '').replace(/\*\*/g, '').replace(/\\/g, '');
-    var lines = desc.split(/\r?\n/);
-    var street = cardField(lines, /^\s*(?:stra(?:ss|ß)e|str\.|anschrift|adresse)\s*(?:\/\s*nr\.?)?\s*:\s*(.*)$/i);
-    var plz = (cardField(lines, /^\s*(?:plz|postleitzahl)\s*:\s*(.*)$/i).match(/\d{5}/) || [''])[0];
-    var ort = cardField(lines, /^\s*(?:ort|stadt|wohnort)\s*:\s*(.*)$/i);
-    var title = String(card.name || '');
-    var tm = title.match(/^\s*(\d{5})\s+([A-ZÄÖÜ][A-Za-zÄÖÜäöüß\-]+)/);
-    if (!plz && tm) plz = tm[1];
-    if (!ort && tm && tm[1] === plz) ort = tm[2];
-    if (street && plz) return { address: street + ', ' + plz + (ort ? ' ' + ort : ''), exact: true };
-    // Adresse irgendwo im Fließtext ("Musterweg 1, 12345 Ort")
-    var free = desc.match(/([A-ZÄÖÜ][A-Za-zÄÖÜäöüß.\-]+(?:\s[A-ZÄÖÜ][A-Za-zÄÖÜäöüß.\-]+)?\s\d{1,4}\s?[a-zA-Z]?)\s*,?\s*(\d{5})\s+([A-ZÄÖÜ][A-Za-zÄÖÜäöüß\-]+(?:\s[A-ZÄÖÜ][A-Za-zÄÖÜäöüß\-]+)?)/);
-    if (free) return { address: free[1].trim() + ', ' + free[2] + ' ' + free[3], exact: true };
-    if (plz) return { address: plz + (ort ? ' ' + ort : ''), exact: false };
-    return null;
-  }
-
-  // Datum aus dem Listennamen: "6.10" bzw. "06.10.2026", sonst KW + Wochentag
-  function tourDateFromListName(name) {
-    var now = new Date();
-    var m = name.match(/(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?/);
-    if (m) {
-      var y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : now.getFullYear();
-      var d = new Date(y, +m[2] - 1, +m[1]);
-      if (!m[3] && d.getTime() - now.getTime() < -180 * 86400000) d.setFullYear(y + 1);
-      if (!m[3] && d.getTime() - now.getTime() > 180 * 86400000) d.setFullYear(y - 1);
-      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
-    var kw = name.match(/KW\s*(\d{1,2})/i);
-    var days = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'];
-    var di = -1;
-    days.forEach(function(dn, i) { if (di === -1 && name.toLowerCase().indexOf(dn) !== -1) di = i; });
-    if (kw && di !== -1) {
-      var year = now.getFullYear();
-      var jan4 = new Date(Date.UTC(year, 0, 4));
-      var monday = new Date(jan4.getTime() - ((jan4.getUTCDay() + 6) % 7) * 86400000 + (+kw[1] - 1) * 7 * 86400000);
-      var dd = new Date(monday.getTime() + di * 86400000);
-      return dd.getUTCFullYear() + '-' + String(dd.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dd.getUTCDate()).padStart(2, '0');
-    }
-    return '';
-  }
-
-  function importTourFromTrello() {
-    var sel = document.getElementById('tp-trello-list');
-    var info = document.getElementById('tp-import-info');
-    var listId = sel.value;
-    if (!listId) { info.textContent = 'Bitte zuerst eine KW-Liste wählen.'; return; }
-    var listName = sel.options[sel.selectedIndex].textContent;
-    var cfg = getTrelloConfig();
-    if (!cfg.token) { info.textContent = 'Bitte zuerst mit Trello verbinden.'; return; }
-    info.textContent = 'Karten werden gelesen …';
-    fetch('https://api.trello.com/1/lists/' + encodeURIComponent(listId) + '/cards?fields=name,desc,shortUrl&key=' +
-      encodeURIComponent(cfg.apiKey) + '&token=' + encodeURIComponent(cfg.token), { cache: 'no-store' })
-      .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function(cards) {
-        if (!cards.length) { info.textContent = 'In dieser Liste sind keine Karten.'; return; }
-        var stops = [], approx = [], missing = [];
-        cards.forEach(function(c) {
-          var a = parseCardAddress(c);
-          if (!a) { missing.push(c.name); return; }
-          tpAddrLabels[a.address] = c.name;
-          stops.push(a.address);
-          if (!a.exact) approx.push(c.name);
-        });
-        // Gibt es diese Tour schon? Dann diese aktualisieren statt doppelt anzulegen
-        var existing = tours.filter(function(t) { return (t.name || '').trim() === listName.trim(); })[0];
-        currentTourId = existing ? existing.id : '';
-        document.getElementById('tp-tour-name').value = listName;
-        document.getElementById('tp-tour-date').value = tourDateFromListName(listName);
-        setTourDriver(TOUR_START_PARTNER);
-        tpResetForm();
-        tpAddrList.innerHTML = '';
-        var startBase = defaultBases[TOUR_START_PARTNER] && defaultBases[TOUR_START_PARTNER][0];
-        if (startBase) { tpAddrLabels[startBase.address] = 'Start: Standort Norderstedt'; tpAddAddressRow(startBase.address); }
-        stops.forEach(function(a) { tpAddAddressRow(a); });
-        while (tpAddrList.querySelectorAll('.tp-addr-row').length < 2) tpAddAddressRow('');
-        var msg = '✓ ' + stops.length + ' von ' + cards.length + ' Karten übernommen' + (existing ? ' (bestehende Tour wird aktualisiert)' : '') + '. Bitte prüfen und „Tour speichern“.';
-        if (approx.length) msg += '<br><span class="warn">Nur PLZ/Ort gefunden (keine Straße in der Karte): ' + approx.map(escHtml).join('; ') + '</span>';
-        if (missing.length) msg += '<br><span class="warn">Keine Adresse gefunden: ' + missing.map(escHtml).join('; ') + '</span>';
-        info.innerHTML = msg;
-        renderSavedTours();
-        if (tpAddrList.querySelectorAll('.tp-addr-row').length >= 2 && stops.length) tpCalcBtn.click();
-      })
-      .catch(function(err) { info.textContent = 'Trello-Liste konnte nicht gelesen werden (' + err.message + ').'; });
-  }
-  document.getElementById('tp-trello-import').addEventListener('click', importTourFromTrello);
 
   if (alreadyAuthed) {
     initMapIfNeeded();
@@ -5511,13 +4654,10 @@
     caseSearchPanel.style.display = 'none';
     caseLegend.style.display = 'none';
     var wrap = document.getElementById('map-wrap');
+    var tpModal = document.getElementById('tour-planner-modal');
     if (tpModal.parentNode !== wrap) wrap.insertBefore(tpModal, wrap.firstChild);
     tpModal.classList.remove('open');
-    if (!tpAddrList.children.length) tpResetForm();
-    fillTourDriverOptions();
-    fillTrelloTourLists();
-    renderSavedTours();
-    loadTours();
+    if (window.AMTOUR) window.AMTOUR.open();
     initMapIfNeeded();
     setTimeout(function() { if (map) map.invalidateSize(); }, 50);
     updateNavActive();
@@ -5566,6 +4706,7 @@
     document.body.classList.remove('view-settings', 'view-customers', 'view-kanban', 'view-werkstaetten', 'view-wiedervorlagen');
     if (document.body.classList.contains('view-tour')) {
       document.body.classList.remove('view-tour');
+      if (window.AMTOUR) window.AMTOUR.close();
       setTimeout(function() { if (map) map.invalidateSize(); }, 50);
     }
     var panel = document.getElementById('settings-panel');
@@ -5884,7 +5025,7 @@
     loadMailData(true, false);
     if (typeof loadTodos === 'function') loadTodos();
     if (typeof loadNoReaction === 'function') loadNoReaction();
-    if (typeof loadTours === 'function' && getTodoUrl()) loadTours();
+    if (window.AMTOUR && currentView === 'tour') window.AMTOUR.reload();
     return Promise.all(jobs.map(function(j) { return j.catch(function() {}); })).then(function() {
       return new Promise(function(r) { var n = 0; (function w() { if ((!mailLoading && !todoLoading) || n++ > 40) r(); else setTimeout(w, 250); })(); });
     }).then(function() {
@@ -7345,7 +6486,7 @@
   }
 
   function onTrelloDataUpdated() {
-    if (currentView === 'tour') fillTrelloTourLists();
+    if (currentView === 'tour' && window.AMTOUR) window.AMTOUR.trelloUpdated();
     if (currentView === 'dashboard') renderDashboard();
   }
 
@@ -7441,5 +6582,7 @@
     });
   }
 </script>
+<script src="touren/logo.js"></script>
+<script src="touren/touren.js"></script>
 </body>
 </html>
