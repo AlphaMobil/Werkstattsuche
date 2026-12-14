@@ -2273,6 +2273,7 @@
     <section id="crm-customers" class="crm-view"></section>
     <section id="crm-kanban" class="crm-view"></section>
     <section id="crm-werkstaetten" class="crm-view"></section>
+    <section id="crm-wiedervorlagen" class="crm-view"></section>
 
     <!-- Einstellungsseite: Übersicht aller Verbindungen -->
     <section id="settings-page">
@@ -2340,6 +2341,7 @@
     <button type="button" class="nav-item" data-nav="plz"><span class="nav-ico">🗺️</span><span><b>PLZ-Karte</b><small>Partner &amp; Werkst&auml;tten finden</small></span></button>
     <button type="button" class="nav-item" data-nav="dashboard"><span class="nav-ico">📊</span><span><b>Dashboard</b><small>Offene Karten, E-Mails, To-dos</small></span></button>
     <button type="button" class="nav-item" data-nav="customers"><span class="nav-ico">👥</span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
+    <button type="button" class="nav-item" data-nav="wiedervorlagen"><span class="nav-ico">⏰</span><span><b>Wiedervorlagen</b><small>Heute f&auml;llig und &uuml;berf&auml;llig</small></span></button>
     <button type="button" class="nav-item" data-nav="kanban" hidden><span class="nav-ico">🗂️</span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
     <button type="button" class="nav-item" data-nav="werkstaetten" id="nav-werkstaetten" style="display:none"><span class="nav-ico">🔧</span><span><b>Werkst&auml;tten</b><small>Servicepartner anlegen &amp; bearbeiten</small></span></button>
     <button type="button" class="nav-item" data-nav="cases"><span class="nav-ico">📍</span><span><b>Fall&uuml;bersicht</b><small>Alle F&auml;lle auf der Karte</small></span></button>
@@ -5535,7 +5537,7 @@
   window.switchToCrmView = switchToCrmView;
 
   function leaveSettingsView() {
-    document.body.classList.remove('view-settings', 'view-customers', 'view-kanban', 'view-werkstaetten');
+    document.body.classList.remove('view-settings', 'view-customers', 'view-kanban', 'view-werkstaetten', 'view-wiedervorlagen');
     if (document.body.classList.contains('view-tour')) {
       document.body.classList.remove('view-tour');
       setTimeout(function() { if (map) map.invalidateSize(); }, 50);
@@ -5549,7 +5551,7 @@
 
   function switchToSettingsView() {
     currentView = 'settings';
-    document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour', 'view-customers', 'view-kanban', 'view-werkstaetten');
+    document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour', 'view-customers', 'view-kanban', 'view-werkstaetten', 'view-wiedervorlagen');
     document.body.classList.add('view-settings');
     caseSearchPanel.style.display = 'none';
     caseLegend.style.display = 'none';
@@ -5937,7 +5939,7 @@
       else if (target === 'dashboard') switchToDashboardView();
       else if (target === 'cases') switchToCasesView();
       else if (target === 'tour') switchToTourView();
-      else if (target === 'customers' || target === 'kanban' || target === 'werkstaetten') switchToCrmView(target);
+      else if (target === 'customers' || target === 'kanban' || target === 'werkstaetten' || target === 'wiedervorlagen') switchToCrmView(target);
       else if (target === 'settings') switchToSettingsView();
     });
   });

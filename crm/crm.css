@@ -176,3 +176,42 @@ body.view-werkstaetten .console, body.view-werkstaetten #map-wrap, body.view-wer
 .cw-ms-opt { display: flex !important; grid-template-columns: none !important; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 6px; font: 500 13.5px var(--font-body) !important; color: var(--text) !important; cursor: pointer; }
 .cw-ms-opt:hover { background: var(--surface-2); }
 .cw-ms-opt input { width: 16px; height: 16px; margin: 0; }
+
+/* Wiedervorlagen, Schnellaktionen, Dubletten, Verlauf */
+body.view-wiedervorlagen #crm-wiedervorlagen { display: block; }
+body.view-wiedervorlagen .console, body.view-wiedervorlagen #map-wrap, body.view-wiedervorlagen #error-box, body.view-wiedervorlagen #dashboard { display: none !important; }
+.wv-chip { display: inline-flex; align-items: center; white-space: nowrap; border-radius: 20px; padding: 3px 10px; font: 600 12px var(--font-body); background: var(--surface-2); color: var(--text-muted); }
+.wv-chip.rot { background: #FBE3E3; color: #B42318; } .wv-chip.org { background: #FDE9DA; color: #B5571A; }
+.wv-chip.gruen { background: #E4F4EA; color: #1F7A4D; } .wv-chip.gelb { background: #FDF4D6; color: #8A6A00; }
+.wv-row, .wv-now { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 4px; border-top: 1px solid var(--border); }
+.wv-row:first-child { border-top: 0; }
+.wv-row b, .wv-now b { display: block; font-size: 13.5px; } .wv-row span:not(.wv-chip), .wv-now span:not(.wv-chip) { display: block; font-size: 12px; color: var(--text-muted); }
+.wv-now { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); }
+.wv-now.leer { border-style: dashed; }
+.wv-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.wv-titel { font: 600 12px var(--font-body); color: var(--text-muted); margin: 0 0 6px; }
+.wv-kunde { display: grid; gap: 10px; margin: 0 0 16px; }
+.wv-form { border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface); }
+.wv-lab { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
+.wv-q { align-items: center; } .wv-q .wv-date { width: auto; flex: 0 1 170px; padding: 6px 10px; }
+.wv-me { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 600; margin-left: auto; }
+@media (max-width: 600px) { .wv-row, .wv-now { grid-template-columns: minmax(0, 1fr); gap: 6px; } .wv-row .wv-chip, .wv-now .wv-chip { justify-self: start; } .wv-btns { justify-content: flex-start; } }
+.qa-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.qa-btns button { border: 0; border-radius: 8px; padding: 9px 14px; font: 600 12.5px var(--font-body); color: #fff; cursor: pointer; min-height: 38px; }
+.qa-tel { background: var(--accent); } .qa-wa { background: #1F8A4C; } .qa-mail { background: #6A4FB3; }
+.qa-text { min-height: 190px !important; font-size: 14px; line-height: 1.5; }
+.tl-f { margin-bottom: 14px; }
+.tl { position: relative; padding-left: 36px; }
+.tl:before { content: ""; position: absolute; left: 13px; top: 6px; bottom: 6px; width: 2px; background: var(--border); }
+.tl-day { font: 600 12.5px var(--font-body); color: var(--text-muted); margin: 6px 0 10px; }
+.tl-ev { position: relative; padding: 0 0 14px; }
+.tl-ev[data-case] { cursor: pointer; } .tl-ev[data-case]:hover .tl-x { border-color: var(--accent); }
+.tl-ic { position: absolute; left: -36px; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 12px var(--font-body); }
+.tl-m { font-size: 12px; color: var(--text-muted); }
+.tl-x { background: var(--surface-2); border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; margin-top: 3px; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dub-tw { overflow-x: auto; }
+.ak-table.dub th { vertical-align: top; text-align: left; } .ak-table.dub th small { display: block; font-weight: 500; color: var(--text-muted); margin-top: 2px; }
+.ak-table.dub td { vertical-align: top; }
+.dub-keep, .dub-opt { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; overflow-wrap: anywhere; }
+.dub-keep input, .dub-opt input { margin-top: 3px; flex: none; accent-color: var(--accent); }
+.dub-opt em { font-style: normal; color: #1F7A4D; font-size: 11.5px; font-weight: 700; }

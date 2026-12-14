@@ -37,7 +37,7 @@
       });
     });
   }
-  function rerender() { if (current === 'customers') renderCustomers(); else if (current === 'kanban') renderKanban(); else if (current === 'werkstaetten') renderWerkstaetten(); }
+  function rerender() { if (current === 'customers') renderCustomers(); else if (current === 'kanban') renderKanban(); else if (current === 'werkstaetten') renderWerkstaetten(); else if (current === 'wiedervorlagen') renderWiedervorlagen(); }
 
   function shell(id, title, eyebrow, body) {
     $(id).innerHTML = '<div class="dash-inner"><div class="dash-head"><div><div class="dash-eyebrow">' + eyebrow + '</div><h2 class="dash-title">' + title +
@@ -143,12 +143,12 @@
         '<div class="crm-layout"><div class="dash-panel"><div class="crm-list" id="crm-list"><div class="dash-empty">Wird geladen …</div></div></div>' +
         '<div id="crm-detail"><div class="dash-panel"><div class="dash-empty">Kunde links auswählen.</div></div></div></div>');
       var t; $('crm-q').addEventListener('input', function (e) { clearTimeout(t); t = setTimeout(function () { state.q = e.target.value.trim(); loadList(); }, 250); });
-      loadMeta().then(function () { userLine('crm-customers'); tabs(); loadList(); if (state.sel) showCustomer(state.sel); });
+      loadMeta().then(function () { userLine('crm-customers'); tabs(); loadList(); if (state.sel) showCustomer(state.sel); dubLaden(true).then(function () { if ($('crm-tabs')) tabs(); }).catch(function () {}); });
       loadStats().then(function (S) { var el = $('crm-stats'); if (el) { el.innerHTML = crmStatsHTML(S); el.querySelector('details').addEventListener('toggle', drawFigs); } }).catch(function () {});
     });
   }
   function tabs() {
-    var T = [['alle', 'Alle Kunden'], ['offen', 'Mit offenen Fällen'], ['inbox', 'Karten ohne Kundenkonto', state.inboxCount]];
+    var T = [['alle', 'Alle Kunden'], ['offen', 'Mit offenen Fällen'], ['inbox', 'Karten ohne Kundenkonto', state.inboxCount], ['dubletten', 'Mögliche Dubletten', state.dubCount]];
     $('crm-tabs').innerHTML = T.map(function (x) { return '<button type="button" class="crm-tab' + (state.filter === x[0] ? ' on' : '') + '" data-f="' + x[0] + '">' + x[1] + (x[2] != null ? '<span class="n">' + x[2] + '</span>' : '') + '</button>'; }).join('');
     $('crm-tabs').onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; state.filter = b.dataset.f; tabs(); loadList(); };
   }
@@ -157,6 +157,7 @@
   function loadList() {
     var list = $('crm-list'); if (!list) return;
     var q = state.q;
+    if (state.filter === 'dubletten') return dubListe(list);
     if (state.filter === 'inbox') {
       var qq = sb.from('cases').select('id,titel,liste,status,angelegt,partner_id,felder,archiviert').is('customer_id', null).eq('archiviert', false).eq('status', 'offen').order('angelegt', { ascending: false }).limit(200);
       if (q) qq = qq.or(ilikeOr(['titel', 'beschreibung'], q));
@@ -208,10 +209,12 @@
     Promise.all([
       sb.from('customers').select('*').eq('id', id).single(),
       sb.from('vehicles').select('*').eq('customer_id', id).order('aktualisiert', { ascending: false }),
-      sb.from('cases').select('id,titel,liste,status,archiviert,angelegt,letzte_aktivitaet,faellig,url,partner_id,zuordnung,felder,case_work(id,art,text,erledigt,datum),case_parts(id,teil,menge,status,lf,re,umlagerung,satz,datum)').eq('customer_id', id).order('angelegt', { ascending: false })
+      sb.from('cases').select('id,titel,liste,status,archiviert,angelegt,letzte_aktivitaet,faellig,url,partner_id,zuordnung,felder,customer_id,case_work(id,art,text,erledigt,datum,autor),case_parts(id,teil,menge,status,lf,re,umlagerung,satz,datum),crm_wiedervorlagen(case_id,aufgabe,faellig,wer)').eq('customer_id', id).order('angelegt', { ascending: false }),
+      sb.from('crm_verlauf').select('*').eq('customer_id', id).order('erstellt', { ascending: false }).limit(300)
     ]).then(function (r) {
+      if (state.sel !== id) return;
       if (r[0].error) { box.innerHTML = '<div class="dash-panel"><div class="dash-error">' + esc(r[0].error.message) + '</div></div>'; return; }
-      var k = r[0].data, vs = fahrzeuge(r[1].data || []), cs = r[2].data || [];
+      var k = r[0].data, vs = fahrzeuge(r[1].data || []), cs = r[2].data || [], vl = r[3].data || [];
       state.cust = k;
       var name = k.name || k.firma || 'Ohne Namen';
       var offene = cs.filter(function (c) { return c.status === 'offen' && !c.archiviert; });
@@ -244,10 +247,12 @@
       box.innerHTML =
         '<div class="ak-top"><div><h2 class="ak-name">' + esc(name) + '</h2>' +
         '<div class="ak-meta">' + tags.map(esc).join(' · ') + '</div></div>' +
-        '<div class="ak-acts"><button type="button" class="crm-btn2" id="crm-edit">Bearbeiten</button>' +
+        '<div class="ak-acts"><div class="qa-btns"><button type="button" class="qa-tel" data-qa="tel">Anrufen</button><button type="button" class="qa-wa" data-qa="wa">WhatsApp</button><button type="button" class="qa-mail" data-qa="mail">E-Mail</button></div>' +
+        '<button type="button" class="crm-btn2" id="crm-edit">Bearbeiten</button>' +
         (akt && akt.url ? '<a class="ak-btn" href="' + esc(akt.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') + '</div></div>' +
         (akt ? '<ol class="ak-steps" title="Status von: ' + esc(akt.titel) + '">' + STEPS.map(function (s, i) {
           return '<li class="' + (i < step ? 'done' : i === step ? 'now' : '') + '">' + s + (i === step && akt.liste && step < 4 ? '<small>' + esc(akt.liste) + '</small>' : '') + '</li>'; }).join('') + '</ol>' : '') +
+        (offene.length ? '<div class="wv-kunde">' + offene.map(function (c) { return '<div class="wv-fall"><div class="wv-titel">Nächster Schritt' + (offene.length > 1 ? ' · ' + esc(c.titel) : '') + '</div><div data-wv="' + esc(c.id) + '"></div></div>'; }).join('') + '</div>' : '') +
         '<div class="ak-cols"><aside>' +
           '<div class="ak-card"><h3>Kontakt</h3>' +
           '<div class="ak-ic">' + (tel ? '<a href="tel:' + esc(tel) + '">Anrufen</a>' : '<span>Anrufen</span>') + (k.email ? '<a href="mailto:' + esc(k.email) + '">E-Mail</a>' : '<span>E-Mail</span>') +
@@ -257,7 +262,7 @@
             return (i === 2 ? '<details class="ak-more"><summary>' + (vs.length - 2) + ' weitere</summary>' : '') + '<div class="ak-veh"><b>' + esc(v.modell || 'Fahrzeug') + '</b>' + (v.fin ? '<span class="fin">FIN ' + esc(v.fin) + '</span>' : '') + '</div><dl>' +
               dl('Kilometerstand', v.km ? v.km + (/km/i.test(v.km) ? '' : ' km') : '') + dl('Inspektion', v.inspektion) + dl('Kaufdatum', v.kaufdatum) + '</dl>'; }).join('') + (vs.length > 2 ? '</details>' : '') : '<p class="am-sub">Keins erfasst.</p>') + '</div>' +
         '</aside><section class="ak-card ak-main">' +
-          '<div class="ak-tabs" role="tablist"><button type="button" data-t="ueb" class="on">Übersicht</button><button type="button" data-t="faelle">Fälle (' + cs.length + ')</button><button type="button" data-t="teile">Ersatzteile (' + teile.length + ')</button><button type="button" data-t="notiz">Notizen</button></div>' +
+          '<div class="ak-tabs" role="tablist"><button type="button" data-t="ueb" class="on">Übersicht</button><button type="button" data-t="verlauf">Verlauf</button><button type="button" data-t="faelle">Fälle (' + cs.length + ')</button><button type="button" data-t="teile">Ersatzteile (' + teile.length + ')</button><button type="button" data-t="notiz">Notizen</button></div>' +
           '<div data-p="ueb">' +
             '<div class="am-strip">' + stat('Fälle', cs.length) +
             stat('Tage im aktuellen Status', (offene[0] && offene[0].letzte_aktivitaet ? tage(offene[0].letzte_aktivitaet) : '–')) +
@@ -275,11 +280,23 @@
             '<div class="ak-tw"><table class="ak-table"><thead><tr><th>Angelegt</th><th>Fall</th><th class="ak-hs">Partner</th><th>Status</th><th class="r">Trello</th></tr></thead><tbody>' +
             cs.map(function (c) { return '<tr data-case="' + esc(c.id) + '"><td>' + fmtD(c.angelegt) + '</td><td><button type="button" class="ak-lnk" data-case="' + esc(c.id) + '">' + esc(c.titel) + '</button></td><td class="ak-hs">' + esc(kurz(pName(c.partner_id))) + '</td><td>' + stBadge(c) + '</td><td class="r">' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">Öffnen ↗</a>' : '') + '</td></tr>'; }).join('') +
             '</tbody></table></div></div>' +
+          '<div data-p="verlauf" hidden id="crm-verlauf"></div>' +
           '<div data-p="faelle" hidden><div class="crm-tl">' + cs.map(caseCard).join('') + '</div></div>' +
           '<div data-p="teile" hidden>' + teileHTML(teile) + '</div>' +
           '<div data-p="notiz" hidden>' + (k.notiz ? '<div class="crm-note">' + esc(k.notiz) + '</div>' : '<p class="am-sub">Noch keine Notiz.</p>') + '<button type="button" class="crm-btn2" id="crm-edit2">Notiz bearbeiten</button></div>' +
         '</section></div>';
       $('crm-edit').onclick = $('crm-edit2').onclick = function () { editCustomer(k); };
+      var neuLaden = function () { if (state.sel === id) showCustomer(id); };
+      offene.forEach(function (c) { wvBox(box.querySelector('[data-wv="' + c.id.replace(/"/g, '') + '"]'), c, eins(c.crm_wiedervorlagen), neuLaden); });
+      var ctx = { k: k, v: v0, akt: akt, teil: teile.length ? teile[0].t.teil : '', termin: akt && akt.faellig ? new Date(akt.faellig).toLocaleString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', nachher: neuLaden };
+      box.querySelector('.qa-btns').onclick = function (e) { var b = e.target.closest('[data-qa]'); if (b) schnell(b.dataset.qa, ctx); };
+      var ev = zeitleiste(cs, vl), tlBox = $('crm-verlauf');
+      var tlZeichnen = function () { tlBox.innerHTML = tlHTML(ev); };
+      tlZeichnen();
+      tlBox.onclick = function (e) {
+        var f = e.target.closest('[data-tf]'); if (f) { tlAus[f.dataset.tf] = !tlAus[f.dataset.tf]; return tlZeichnen(); }
+        var c = e.target.closest('[data-case]'); if (c) openCase(c.dataset.case, neuLaden);
+      };
       box.querySelector('.ak-tabs').onclick = function (e) {
         var b = e.target.closest('[data-t]'); if (!b) return;
         box.querySelectorAll('.ak-tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
@@ -361,15 +378,17 @@
     return d;
   }
 
-  function openCase(id) {
-    sb.from('cases').select('*,case_work(id,art,text,erledigt,datum,autor),case_parts(id,teil,menge,status,lf,re,umlagerung,satz,datum)').eq('id', id).single().then(function (r) {
+  function openCase(id, nachher, sofortPlanen) {
+    sb.from('cases').select('*,case_work(id,art,text,erledigt,datum,autor),case_parts(id,teil,menge,status,lf,re,umlagerung,satz,datum),crm_wiedervorlagen(case_id,aufgabe,faellig,wer)').eq('id', id).single().then(function (r) {
       if (r.error) return;
       var c = r.data, f = c.felder || {};
       var checks = (c.case_work || []).filter(function (x) { return x.art === 'check'; });
+      var wv = eins(c.crm_wiedervorlagen), offen = c.status === 'offen' && !c.archiviert;
       var kom = (c.case_work || []).filter(function (x) { return x.art === 'kommentar'; }).sort(function (a, b) { return (b.datum || '').localeCompare(a.datum || ''); });
       var felder = ['Name', 'Firma', 'Strasse', 'PLZ', 'Ort', 'Telefon', 'E-Mail', 'Fahrzeug', 'FIN', 'km', 'Inspektion', 'Kaufdatum'].filter(function (x) { return f[x]; });
       var d = dialog(esc(c.titel),
         '<p style="margin:0 0 10px">' + stBadge(c) + ' <span class="crm-badge">' + esc(pName(c.partner_id)) + '</span> <span class="dash-meta">angelegt ' + fmtD(c.angelegt) + (c.faellig ? ' · fällig ' + fmtD(c.faellig) : '') + '</span></p>' +
+        (offen || wv ? '<div class="wv-titel">Nächster Schritt</div><div id="crm-wv-case" style="margin-bottom:12px"></div>' : '') +
         (felder.length ? '<div class="crm-facts">' + felder.map(function (x) { return fact(x, f[x]); }).join('') + '</div>' : '') +
         (checks.length ? '<div class="crm-sub">Checkliste</div><ul class="crm-work">' + checks.map(function (x) { return '<li>' + (x.erledigt ? '✅ ' : '⬜ ') + esc(x.text) + '</li>'; }).join('') + '</ul>' : '') +
         ((c.case_parts || []).length ? '<div class="crm-sub">Ersatzteile</div>' + teileHTML(c.case_parts.slice().sort(function (a, b) { return (b.datum || '').localeCompare(a.datum || ''); }).map(function (t) { return { t: t, c: c }; }), true) : '') +
@@ -379,6 +398,8 @@
         (c.customer_id ? '' : '<button type="button" class="dash-btn" id="crm-new-from">Neues Kundenkonto anlegen</button>') +
         '<button type="button" class="crm-btn2" id="crm-assign">' + (c.customer_id ? 'Anderem Kunden zuordnen' : 'Bestehendem Kunden zuordnen') + '</button></div><div id="crm-assign-box"></div>');
       var nf = $('crm-new-from'); if (nf) nf.onclick = function () { createFromCase(c, d); };
+      var wb = $('crm-wv-case');
+      if (wb) { wvBox(wb, c, wv, nachher); if (sofortPlanen && !wv) wvForm(wb, c, null, function (ok) { if (ok) { d.close(); if (nachher) nachher(); } else wvBox(wb, c, null, nachher); }); }
       $('crm-assign').onclick = function () { assignBox(c, d); };
     });
   }
@@ -495,6 +516,7 @@
   document.addEventListener('click', function (e) {
     var el;
     if ((el = e.target.closest('#crm-list [data-cust]'))) return showCustomer(el.dataset.cust);
+    if ((el = e.target.closest('#crm-list [data-dub]'))) return dubZeigen(+el.dataset.dub);
     if ((el = e.target.closest('#crm-list [data-case]'))) return openCase(el.dataset.case);
     if ((el = e.target.closest('#crm-board [data-add]'))) return taskDialog(null, el.dataset.add);
     if ((el = e.target.closest('#crm-board .crm-task'))) return taskDialog(state.tasks.find(function (x) { return x.id === el.dataset.task; }));
@@ -910,9 +932,323 @@
   // Werkstattsuche auf der Karte neu laden, wenn sich etwas geändert hat
   function werkstattGeaendert() { if (window.onWerkstaettenGeaendert) window.onWerkstaettenGeaendert(); }
 
+  /* ------------------------------------------------------------------ Wiedervorlagen, Schnellaktionen, Dubletten, Verlauf */
+  var heute = function () { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+  var plusTage = function (n, von) { var d = von ? new Date(von + 'T12:00:00') : new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+  var tagText = function (iso) {
+    if (!iso) return ''; var t = heute(), diff = Math.round((new Date(iso + 'T12:00:00') - new Date(t + 'T12:00:00')) / 864e5);
+    if (diff === 0) return 'heute'; if (diff === 1) return 'morgen'; if (diff === -1) return 'seit gestern';
+    if (diff < 0) return 'seit ' + (-diff) + ' Tagen';
+    return new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  };
+  var wvKlasse = function (iso) { var t = heute(); return iso < t ? 'rot' : iso === t ? 'org' : 'gruen'; };
+  var eins = function (x) { return Array.isArray(x) ? x[0] || null : x || null; };
+  var ich = '';
+  function meineAdresse() { return client().auth.getUser().then(function (r) { ich = (r.data.user && r.data.user.email) || ''; return ich; }); }
+  var kurzWer = function (w) { return String(w || '').replace(/@.*$/, ''); };
+  function verlauf(row) { return sb.from('crm_verlauf').insert(row).then(function (r) { if (r.error) console.warn('Verlauf', r.error.message); return r; }); }
+  var teamNamen = null;
+  function teamListe() {
+    if (teamNamen) return Promise.resolve(teamNamen);
+    return Promise.all([sb.from('team_members').select('email,name'), sb.from('crm_wiedervorlagen').select('wer').limit(500)]).then(function (r) {
+      var s = {}; (r[0].data || []).forEach(function (m) { s[m.name || kurzWer(m.email)] = 1; }); (r[1].data || []).forEach(function (m) { if (m.wer) s[m.wer] = 1; });
+      teamNamen = Object.keys(s).sort(); return teamNamen;
+    });
+  }
+
+  // Formular „Nächster Schritt“ für einen Fall (im Fall-Dialog und im Kundenkonto)
+  function wvForm(box, c, wv, fertig) {
+    var datum = wv ? wv.faellig : plusTage(1), Q = [['Morgen', 1], ['In 3 Tagen', 3], ['Nächste Woche', 7], ['In 2 Wochen', 14]];
+    Promise.all([teamListe(), meineAdresse()]).then(function (r) {
+      box.innerHTML = '<form class="crm-form wv-form"><label class="wide">Was ist zu tun?<input class="crm-input" name="aufgabe" required maxlength="300" placeholder="z. B. Kunden wegen Termin zurückrufen" value="' + esc(wv ? wv.aufgabe : '') + '"></label>' +
+        '<div class="wide"><div class="wv-lab">Wann?</div><div class="crm-tabs wv-q">' + Q.map(function (q) { return '<button type="button" class="crm-tab' + (plusTage(q[1]) === datum ? ' on' : '') + '" data-d="' + plusTage(q[1]) + '">' + q[0] + '</button>'; }).join('') +
+        '<input type="date" class="crm-input wv-date" name="faellig" required value="' + esc(datum) + '"></div></div>' +
+        '<label>Wer?<input class="crm-input" name="wer" list="wv-team" value="' + esc(wv ? wv.wer || '' : kurzWer(r[1])) + '"><datalist id="wv-team">' + r[0].map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></label>' +
+        '<div class="crm-acts wide"><button class="dash-btn" type="submit">Speichern</button><button type="button" class="crm-btn2" data-x="abbr">Abbrechen</button></div></form>';
+      var f = box.querySelector('form');
+      f.querySelector('.wv-q').onclick = function (e) { var b = e.target.closest('[data-d]'); if (!b) return; f.faellig.value = b.dataset.d; f.querySelectorAll('.wv-q .crm-tab').forEach(function (x) { x.classList.toggle('on', x === b); }); };
+      f.querySelector('[data-x=abbr]').onclick = function () { fertig(false); };
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var row = { case_id: c.id, aufgabe: f.aufgabe.value.trim(), faellig: f.faellig.value, wer: f.wer.value.trim() || null };
+        sb.from('crm_wiedervorlagen').upsert(row).then(function (res) {
+          if (res.error) { box.insertAdjacentHTML('beforeend', '<p class="dash-error">' + esc(res.error.message) + '</p>'); return; }
+          teamNamen = null;
+          verlauf({ customer_id: c.customer_id || null, case_id: c.id, art: 'wiedervorlage', text: row.aufgabe + ' · fällig ' + fmtD(row.faellig) + (row.wer ? ' · ' + row.wer : '') });
+          fertig(true);
+        });
+      });
+      f.aufgabe.focus();
+    });
+  }
+  function wvErledigt(c, wv) {
+    return sb.from('crm_wiedervorlagen').delete().eq('case_id', c.id).then(function (r) {
+      if (!r.error) verlauf({ customer_id: c.customer_id || null, case_id: c.id, art: 'erledigt', text: wv.aufgabe });
+      return r;
+    });
+  }
+  // Anzeige des nächsten Schritts mit Knöpfen; neu zeichnen nach jeder Änderung
+  function wvBox(box, c, wv, nachher) {
+    if (!box) return;
+    var neu = function () { sb.from('crm_wiedervorlagen').select('*').eq('case_id', c.id).maybeSingle().then(function (r) { wvBox(box, c, r.data, nachher); if (nachher) nachher(); }); };
+    box.innerHTML = wv
+      ? '<div class="wv-now"><span class="wv-chip ' + wvKlasse(wv.faellig) + '">' + esc(tagText(wv.faellig)) + '</span><div><b>' + esc(wv.aufgabe) + '</b><span>fällig ' + fmtD(wv.faellig) + (wv.wer ? ' · ' + esc(wv.wer) : '') + '</span></div>' +
+        '<div class="wv-btns"><button type="button" class="crm-btn2" data-x="ok">Erledigt</button><button type="button" class="crm-btn2" data-x="edit">Ändern</button></div></div>'
+      : '<div class="wv-now leer"><span class="wv-chip gelb">kein nächster Schritt</span><div><b>Für diesen Fall ist nichts geplant.</b></div><div class="wv-btns"><button type="button" class="dash-btn" data-x="edit">Nächsten Schritt setzen</button></div></div>';
+    box.onclick = function (e) {
+      var b = e.target.closest('[data-x]'); if (!b || !box.contains(b) || b.closest('form')) return;
+      if (b.dataset.x === 'ok') wvErledigt(c, wv).then(neu);
+      if (b.dataset.x === 'edit') wvForm(box, c, wv, function (ok) { if (ok) neu(); else wvBox(box, c, wv, nachher); });
+    };
+  }
+
+  // Menüpunkt „Wiedervorlagen“
+  var wvState = { tab: 'heute', nurIch: false };
+  function renderWiedervorlagen() {
+    current = 'wiedervorlagen';
+    needLogin('crm-wiedervorlagen', 'Wiedervorlagen', 'CRM').then(function (ok) {
+      if (!ok) return;
+      shell('crm-wiedervorlagen', 'Wiedervorlagen', 'CRM',
+        '<p class="dash-hint">Jeder offene Fall sollte einen nächsten Schritt haben. Oben steht, was überfällig und heute dran ist. Den Schritt setzt du im Fall (Kundenkonto oder Fall antippen).</p>' +
+        '<div class="crm-toolbar"><div class="crm-tabs" id="wv-tabs"></div><label class="wv-me"><input type="checkbox" id="wv-me"' + (wvState.nurIch ? ' checked' : '') + '> Nur meine</label></div>' +
+        '<div class="dash-panel"><div id="wv-list"><div class="dash-empty">Wird geladen …</div></div></div>');
+      userLine('crm-wiedervorlagen');
+      $('wv-me').onchange = function (e) { wvState.nurIch = e.target.checked; wvLaden(); };
+      Promise.all([loadMeta(), meineAdresse()]).then(wvLaden);
+    });
+  }
+  function wvLaden() {
+    var list = $('wv-list'); if (!list) return;
+    var t = heute(), w = plusTage(7);
+    Promise.all([
+      sb.from('crm_wiedervorlagen').select('case_id,aufgabe,faellig,wer,cases(id,titel,partner_id,customer_id,status,archiviert,url,customers(name,firma))').order('faellig').limit(1000),
+      sb.from('cases').select('id,crm_wiedervorlagen(case_id)', { count: 'exact', head: true }).eq('status', 'offen').eq('archiviert', false).is('crm_wiedervorlagen', null)
+    ]).then(function (r) {
+      if (r[0].error) { list.innerHTML = '<div class="dash-error">' + esc(r[0].error.message) + '</div>'; return; }
+      var me = kurzWer(ich).toLowerCase();
+      var alle = (r[0].data || []).filter(function (x) { var c = eins(x.cases); return c && c.status === 'offen' && !c.archiviert; })
+        .filter(function (x) { return !wvState.nurIch || String(x.wer || '').toLowerCase() === me || String(x.wer || '').toLowerCase() === ich.toLowerCase(); });
+      var G = { ueber: alle.filter(function (x) { return x.faellig < t; }), heute: alle.filter(function (x) { return x.faellig === t; }),
+        woche: alle.filter(function (x) { return x.faellig > t && x.faellig <= w; }), spaeter: alle.filter(function (x) { return x.faellig > w; }) };
+      var ohneN = r[1].count;
+      var T = [['ueber', 'Überfällig', G.ueber.length], ['heute', 'Heute', G.heute.length], ['woche', 'Nächste 7 Tage', G.woche.length], ['spaeter', 'Später', G.spaeter.length], ['ohne', 'Offene Fälle ohne nächsten Schritt', ohneN == null ? '…' : ohneN]];
+      if (wvState.tab === 'heute' && !G.heute.length && G.ueber.length && !wvState.gewaehlt) wvState.tab = 'ueber';
+      $('wv-tabs').innerHTML = T.map(function (x) { return '<button type="button" class="crm-tab' + (wvState.tab === x[0] ? ' on' : '') + '" data-t="' + x[0] + '">' + x[1] + '<span class="n">' + x[2] + '</span></button>'; }).join('');
+      $('wv-tabs').onclick = function (e) { var b = e.target.closest('[data-t]'); if (!b) return; wvState.tab = b.dataset.t; wvState.gewaehlt = true; wvLaden(); };
+      if (wvState.tab === 'ohne') return wvOhne(list);
+      var rows = G[wvState.tab] || [];
+      list.innerHTML = rows.map(function (x, i) {
+        var c = eins(x.cases) || {}, k = eins(c.customers) || {};
+        return '<div class="wv-row"><span class="wv-chip ' + wvKlasse(x.faellig) + '">' + esc(tagText(x.faellig)) + '</span><div><b>' + esc(x.aufgabe) + '</b><span>' + esc(c.titel || '') + ' · ' + esc(k.name || k.firma || 'ohne Kundenkonto') + ' · ' + esc(kurz(pName(c.partner_id))) + (x.wer ? ' · ' + esc(x.wer) : '') + '</span></div>' +
+          '<div class="wv-btns"><button type="button" class="crm-btn2" data-ok="' + i + '">Erledigt</button><button type="button" class="crm-btn2" data-plus="' + i + '">+1 Tag</button><button type="button" class="crm-btn2" data-open="' + i + '">Öffnen</button></div></div>';
+      }).join('') || '<div class="dash-empty">Nichts in dieser Liste.</div>';
+      list.onclick = function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        var x = rows[+(b.dataset.ok || b.dataset.plus || b.dataset.open)]; if (!x) return; var c = eins(x.cases) || {};
+        if (b.dataset.ok != null) wvErledigt(c, x).then(wvLaden);
+        else if (b.dataset.plus != null) sb.from('crm_wiedervorlagen').update({ faellig: plusTage(1, x.faellig < heute() ? heute() : x.faellig) }).eq('case_id', x.case_id).then(wvLaden);
+        else openCase(x.case_id, wvLaden);
+      };
+    });
+  }
+  function wvOhne(list) {
+    sb.from('cases').select('id,titel,liste,partner_id,customer_id,letzte_aktivitaet,customers(name,firma),crm_wiedervorlagen(case_id)').eq('status', 'offen').eq('archiviert', false).is('crm_wiedervorlagen', null)
+      .order('letzte_aktivitaet', { ascending: false, nullsFirst: false }).limit(200).then(function (r) {
+        if (r.error) { list.innerHTML = '<div class="dash-error">' + esc(r.error.message) + '</div>'; return; }
+        var rows = r.data || [];
+        list.innerHTML = (rows.length === 200 ? '<p class="dash-hint">Die 200 zuletzt bewegten Fälle.</p>' : '') + rows.map(function (c, i) {
+          var k = eins(c.customers) || {};
+          return '<div class="wv-row"><span class="wv-chip gelb">' + (c.letzte_aktivitaet ? 'zuletzt ' + (function (n) { return n === 0 ? 'heute' : n === 1 ? 'gestern' : 'vor ' + n + ' Tagen'; })(tage(c.letzte_aktivitaet)) : 'ohne Schritt') + '</span><div><b>' + esc(c.titel) + '</b><span>' + esc(k.name || k.firma || 'ohne Kundenkonto') + ' · ' + esc(kurz(pName(c.partner_id))) + ' · ' + esc(c.liste || '') + '</span></div>' +
+            '<div class="wv-btns"><button type="button" class="dash-btn" data-open="' + i + '">Schritt setzen</button></div></div>';
+        }).join('') || '<div class="dash-empty">Alle offenen Fälle haben einen nächsten Schritt.</div>';
+        list.onclick = function (e) { var b = e.target.closest('[data-open]'); if (b) openCase(rows[+b.dataset.open].id, wvLaden, true); };
+      });
+  }
+
+  // Schnellaktionen: Anrufen, WhatsApp, E-Mail mit Vorlagen
+  function waNummer(t) {
+    var d = String(t || '').replace(/[^\d+]/g, '');
+    if (d.indexOf('+') === 0) d = d.slice(1); else if (d.indexOf('00') === 0) d = d.slice(2); else if (d.indexOf('0') === 0) d = '49' + d.slice(1);
+    return d.replace(/\D/g, '');
+  }
+  function platzhalter(ctx) {
+    return { name: ctx.k.name || ctx.k.firma || '', fahrzeug: (ctx.v && ctx.v.modell) || 'Fahrzeug', termin: ctx.termin || '[Termin]', teil: ctx.teil || 'Das Ersatzteil', fall: ctx.akt ? ctx.akt.titel : '' };
+  }
+  var fuellen = function (t, P) { return String(t || '').replace(/\{(\w+)\}/g, function (m, key) { return P[key] != null && P[key] !== '' ? P[key] : m; }); };
+  function schnell(kanal, ctx) {
+    var k = ctx.k, tel = String(k.telefon || '').trim(), name = k.name || k.firma || 'Kunde';
+    if (kanal === 'tel') {
+      var d0 = dialog('Anruf bei ' + esc(name), (tel ? '<p style="margin:0 0 12px"><a class="dash-btn" style="display:inline-block;text-decoration:none" href="tel:' + esc(tel.replace(/[^\d+]/g, '')) + '">' + esc(tel) + ' anrufen</a></p>' : '<p class="dash-error">Keine Telefonnummer hinterlegt.</p>') +
+        '<form class="crm-form" id="qa-call"><label class="wide">Notiz zum Anruf (optional)<textarea class="crm-input" name="n" placeholder="z. B. Termin für Donnerstag vereinbart"></textarea></label><div class="crm-acts wide"><button class="crm-btn2" type="submit">Anruf im Verlauf vermerken</button></div></form>');
+      $('qa-call').addEventListener('submit', function (e) { e.preventDefault(); verlauf({ customer_id: k.id, case_id: ctx.akt ? ctx.akt.id : null, art: 'anruf', text: 'Anruf' + (e.target.n.value.trim() ? ': ' + e.target.n.value.trim() : '') }).then(function () { d0.close(); if (ctx.nachher) ctx.nachher(); }); });
+      return;
+    }
+    var mail = kanal === 'mail', ziel = mail ? String(k.email || '').trim() : waNummer(tel);
+    sb.from('crm_vorlagen').select('*').order('sort').then(function (r) {
+      var V = r.data || [], P = platzhalter(ctx);
+      var d = dialog((mail ? 'E-Mail an ' : 'WhatsApp an ') + esc(name),
+        (ziel ? '<p class="dash-hint" style="margin-top:0">' + (mail ? 'An ' : 'Nummer ') + esc(mail ? ziel : '+' + ziel) + '</p>' : '<p class="dash-error">' + (mail ? 'Keine E-Mail-Adresse hinterlegt.' : 'Keine Telefonnummer hinterlegt.') + '</p>') +
+        '<form class="crm-form" id="qa-f"><label class="wide">Vorlage<select class="crm-input" name="v">' + V.map(function (v, i) { return '<option value="' + i + '">' + esc(v.titel) + '</option>'; }).join('') + '<option value="-1">Ohne Vorlage</option></select></label>' +
+        (mail ? '<label class="wide">Betreff<input class="crm-input" name="s"></label>' : '') +
+        '<label class="wide">Text<textarea class="crm-input qa-text" name="t"></textarea></label>' +
+        '<p class="dash-hint wide" style="margin:0">Felder in eckigen oder geschweiften Klammern bitte vor dem Senden ausfüllen.</p>' +
+        '<div class="crm-acts wide"><button class="dash-btn" type="submit"' + (ziel ? '' : ' disabled') + '>' + (mail ? 'Im Mailprogramm öffnen' : 'In WhatsApp öffnen') + '</button><button type="button" class="crm-btn2" id="qa-tpl">Vorlagen verwalten</button></div></form>');
+      var f = $('qa-f');
+      var setze = function () { var v = V[+f.v.value]; f.t.value = v ? fuellen(v.text, P) : ''; if (mail) f.s.value = v ? fuellen(v.betreff || v.titel, P) : ''; };
+      f.v.onchange = setze; setze();
+      $('qa-tpl').onclick = function () { d.close(); vorlagenVerwalten(function () { schnell(kanal, ctx); }); };
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var text = f.t.value, v = V[+f.v.value];
+        var url = mail ? 'mailto:' + encodeURIComponent(ziel) + '?subject=' + encodeURIComponent(f.s.value) + '&body=' + encodeURIComponent(text)
+          : 'https://wa.me/' + ziel + '?text=' + encodeURIComponent(text);
+        if (mail) location.href = url; else window.open(url, '_blank', 'noopener');
+        verlauf({ customer_id: k.id, case_id: ctx.akt ? ctx.akt.id : null, art: 'nachricht', text: (mail ? 'E-Mail' : 'WhatsApp') + (v ? ' „' + v.titel + '“' : '') + ': ' + text.slice(0, 1500) })
+          .then(function () { d.close(); if (ctx.nachher) ctx.nachher(); });
+      });
+    });
+  }
+  function vorlagenVerwalten(zurueck) {
+    sb.from('crm_vorlagen').select('*').order('sort').then(function (r) {
+      var V = r.data || [];
+      var d = dialog('Vorlagen verwalten', '<p class="dash-hint" style="margin-top:0">Platzhalter: {name} {fahrzeug} {termin} {teil} {fall}. Änderungen gelten für das ganze Team.</p>' +
+        '<div id="vl-list">' + V.map(function (v, i) { return '<div class="wv-row"><div><b>' + esc(v.titel) + '</b><span>' + esc(String(v.text).replace(/\s+/g, ' ').slice(0, 90)) + ' …</span></div><div class="wv-btns"><button type="button" class="crm-btn2" data-e="' + i + '">Bearbeiten</button></div></div>'; }).join('') + '</div>' +
+        '<div class="crm-acts"><button type="button" class="dash-btn" data-e="-1">Neue Vorlage</button>' + (zurueck ? '<button type="button" class="crm-btn2" id="vl-back">Zurück zur Nachricht</button>' : '') + '</div><div id="vl-edit"></div>');
+      if (zurueck) $('vl-back').onclick = function () { d.close(); zurueck(); };
+      d.querySelector('.crm-dbody').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-e]'); if (!b) return;
+        var v = V[+b.dataset.e] || { titel: '', betreff: '', text: '', sort: V.length + 1 };
+        $('vl-edit').innerHTML = '<form class="crm-form" id="vl-f" style="margin-top:14px"><label class="wide">Name<input class="crm-input" name="titel" required value="' + esc(v.titel) + '"></label>' +
+          '<label class="wide">Betreff (für E-Mail)<input class="crm-input" name="betreff" value="' + esc(v.betreff || '') + '"></label>' +
+          '<label class="wide">Text<textarea class="crm-input qa-text" name="text" required>' + esc(v.text) + '</textarea></label>' +
+          '<div class="crm-acts wide"><button class="dash-btn" type="submit">Speichern</button>' + (v.id ? '<button type="button" class="crm-btn2" id="vl-del">Löschen</button>' : '') + '</div></form>';
+        var f = $('vl-f'); f.titel.focus();
+        f.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var row = { titel: f.titel.value.trim(), betreff: f.betreff.value.trim() || null, text: f.text.value, sort: v.sort };
+          (v.id ? sb.from('crm_vorlagen').update(row).eq('id', v.id) : sb.from('crm_vorlagen').insert(row)).then(function (res) { if (res.error) return alertIn(d, res.error.message); d.close(); vorlagenVerwalten(zurueck); });
+        });
+        if (v.id) $('vl-del').onclick = function () {
+          var btn = $('vl-del'); if (btn.dataset.sicher !== '1') { btn.dataset.sicher = '1'; btn.textContent = 'Wirklich löschen?'; return; }
+          sb.from('crm_vorlagen').delete().eq('id', v.id).then(function () { d.close(); vorlagenVerwalten(zurueck); });
+        };
+      });
+    });
+  }
+
+  // Zeitleiste im Kundenkonto
+  var TL_ART = { fall: ['Neuer Fall', '#00223E', 'F'], kommentar: ['Kommentar', '#004177', 'K'], liste: ['Status', '#0f6b5c', 'S'], teil: ['Teile', '#e0782a', 'T'],
+    wv: ['Wiedervorlage', '#b58900', 'W'], nachricht: ['Nachricht', '#6a4fb3', 'N'], anruf: ['Nachricht', '#6a4fb3', 'A'], konto: ['Konto', '#667085', 'K'] };
+  var TL_FILTER = [['fall', 'Neue Fälle'], ['kommentar', 'Kommentare'], ['liste', 'Status'], ['teil', 'Teile'], ['wv', 'Wiedervorlagen'], ['nachricht', 'Nachrichten']];
+  var tlAus = {};
+  function zeitleiste(cs, vl) {
+    var ev = [], fallName = {};
+    cs.forEach(function (c) {
+      fallName[c.id] = c.titel;
+      if (c.angelegt) ev.push({ d: c.angelegt, a: 'fall', t: c.titel, c: c, m: pName(c.partner_id) });
+      (c.case_work || []).forEach(function (w) {
+        if (!w.datum) return;
+        if (w.art === 'kommentar') ev.push({ d: w.datum, a: 'kommentar', t: w.text, c: c, m: w.autor });
+        else if (w.art === 'liste') ev.push({ d: w.datum, a: 'liste', t: 'Karte verschoben: ' + w.text, c: c, m: w.autor });
+      });
+      (c.case_parts || []).forEach(function (t) { if (t.datum) ev.push({ d: t.datum, a: 'teil', t: (t.menge > 1 ? t.menge + '× ' : '') + t.teil + ' ' + (TEIL_ST[t.status] || t.status || '').toLowerCase() + (beleg(t) ? ' · ' + beleg(t) : ''), c: c }); });
+    });
+    var faelle = {}; cs.forEach(function (c) { faelle[c.id] = c; });
+    (vl || []).forEach(function (v) {
+      var a = v.art === 'nachricht' ? 'nachricht' : v.art === 'anruf' ? 'anruf' : v.art === 'zusammengefuehrt' ? 'konto' : 'wv';
+      var t = v.art === 'erledigt' ? 'Erledigt: ' + v.text : v.art === 'wiedervorlage' ? 'Nächster Schritt: ' + v.text : v.text;
+      ev.push({ d: v.erstellt, a: a, t: t, c: faelle[v.case_id], m: kurzWer(v.wer) });
+    });
+    ev.sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); });
+    return ev;
+  }
+  function tlHTML(ev) {
+    var gruppe = function (a) { return a === 'anruf' ? 'nachricht' : a === 'konto' ? 'wv' : a; };
+    var sicht = ev.filter(function (e) { return !tlAus[gruppe(e.a)]; }), tag = '', max = 300;
+    return '<div class="crm-tabs tl-f">' + TL_FILTER.map(function (f) { return '<button type="button" class="crm-tab' + (tlAus[f[0]] ? '' : ' on') + '" data-tf="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+      (sicht.length ? '<div class="tl">' + sicht.slice(0, max).map(function (e) {
+        var dt = new Date(e.d), t = dt.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }), a = TL_ART[e.a];
+        var kopf = t !== tag ? '<div class="tl-day">' + (t === new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) ? 'Heute' : t) + '</div>' : ''; tag = t;
+        return kopf + '<div class="tl-ev"' + (e.c ? ' data-case="' + esc(e.c.id) + '" role="button" tabindex="0"' : '') + '><span class="tl-ic" style="background:' + a[1] + '">' + a[2] + '</span>' +
+          '<div class="tl-m">' + dt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' · ' + a[0] + (e.m ? ' · ' + esc(e.m) : '') + (e.c ? ' · ' + esc(e.c.titel) : '') + '</div>' +
+          '<div class="tl-x">' + esc(String(e.t || '').slice(0, 600)) + '</div></div>';
+      }).join('') + '</div>' + (sicht.length > max ? '<p class="am-sub">… ' + (sicht.length - max) + ' ältere Einträge</p>' : '') : '<p class="am-sub">Keine Einträge.</p>');
+  }
+
+  // Mögliche Dubletten (Reiter in den Kundenkonten)
+  var dub = { liste: null, sel: 0 };
+  function dubLaden(neu) {
+    if (dub.liste && !neu) return Promise.resolve(dub.liste);
+    return sb.rpc('crm_dubletten').then(function (r) {
+      if (r.error) throw r.error;
+      var rows = r.data || [], ids = {};
+      rows.forEach(function (p) { ids[p.a] = 1; ids[p.b] = 1; });
+      var alle = Object.keys(ids), teile = [];
+      for (var i = 0; i < alle.length; i += 150) teile.push(sb.from('customer_overview').select('id,kunden_nr,name,firma,strasse,plz,ort,telefon,email,faelle,offen,letzte_aktivitaet').in('id', alle.slice(i, i + 150)));
+      return Promise.all(teile).then(function (rs) {
+        var K = {}; rs.forEach(function (x) { (x.data || []).forEach(function (k) { K[k.id] = k; }); });
+        dub.liste = rows.filter(function (p) { return K[p.a] && K[p.b]; }).map(function (p) {
+          p.ka = K[p.a]; p.kb = K[p.b]; p.sicher = p.punkte >= 4 || (p.name_passt && p.punkte >= 2); return p; })
+          .sort(function (x, y) { return (y.sicher - x.sicher) || (y.punkte - x.punkte); });
+        state.dubCount = dub.liste.length;
+        return dub.liste;
+      });
+    });
+  }
+  function dubListe(list) {
+    list.innerHTML = '<div class="dash-empty">Dubletten werden gesucht …</div>';
+    dubLaden().then(function (rows) {
+      if ($('crm-tabs')) tabs();
+      list.innerHTML = rows.map(function (p, i) {
+        return '<button type="button" class="crm-item' + (i === dub.sel ? ' on' : '') + '" data-dub="' + i + '"><b>' + esc(p.ka.name || p.ka.firma || '–') + ' / ' + esc(p.kb.name || p.kb.firma || '–') + '</b><span>gleich: ' + esc(p.gruende.join(', ')) +
+          ' · <b style="display:inline;color:' + (p.sicher ? 'var(--accent)' : 'var(--text-muted)') + '">' + (p.sicher ? 'sehr wahrscheinlich' : 'möglich') + '</b></span></button>';
+      }).join('') || '<div class="dash-empty">Keine möglichen Dubletten gefunden.</div>';
+      if (rows.length) dubZeigen(Math.min(dub.sel, rows.length - 1));
+      else $('crm-detail').innerHTML = '<div class="dash-panel"><div class="dash-empty">Nichts zu tun.</div></div>';
+    }).catch(function (e) { list.innerHTML = '<div class="dash-error">' + esc(e.message) + '</div>'; });
+  }
+  function dubZeigen(i) {
+    var p = dub.liste[i], box = $('crm-detail'); if (!p || !box) return;
+    dub.sel = i;
+    document.querySelectorAll('#crm-list .crm-item').forEach(function (b) { b.classList.toggle('on', +b.dataset.dub === i); });
+    var A = p.ka, B = p.kb;
+    var keep = (B.faelle > A.faelle || (B.faelle === A.faelle && B.kunden_nr < A.kunden_nr)) ? 'b' : 'a';
+    var F = [['name', 'Name'], ['firma', 'Firma'], ['strasse', 'Straße'], ['plz', 'PLZ'], ['ort', 'Ort'], ['telefon', 'Telefon'], ['email', 'E-Mail']];
+    var norm = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9äöüß@.]/g, ''); };
+    box.innerHTML = '<div class="dash-panel"><div class="dash-panel-title">Mögliches Duplikat ' + (i + 1) + ' von ' + dub.liste.length + '</div>' +
+      '<div class="crm-tabs" style="margin:6px 0 12px">' + p.gruende.map(function (g) { return '<span class="wv-chip gruen">gleich: ' + esc(g) + '</span>'; }).join('') + (p.name_passt ? '' : '<span class="wv-chip gelb">Namen verschieden</span>') + '</div>' +
+      '<div class="dub-tw"><table class="ak-table dub"><thead><tr><th></th>' + [['a', A], ['b', B]].map(function (x) {
+        return '<th><label class="dub-keep"><input type="radio" name="keep" value="' + x[0] + '"' + (keep === x[0] ? ' checked' : '') + '> Konto ' + x[1].kunden_nr + ' behalten</label><small>' + x[1].faelle + (x[1].faelle === 1 ? ' Fall' : ' Fälle') + (x[1].offen ? ', ' + x[1].offen + ' offen' : '') + ' · <button type="button" class="ak-lnk" data-show="' + x[1].id + '">ansehen</button></small></th>'; }).join('') + '</tr></thead><tbody>' +
+      F.map(function (f) {
+        var va = A[f[0]], vb = B[f[0]], gleich = norm(va) === norm(vb);
+        if (!va && !vb) return '';
+        return '<tr><td class="am-sub">' + f[1] + '</td>' + [['a', va], ['b', vb]].map(function (x) {
+          return '<td>' + (x[1] ? '<label class="dub-opt"><input type="radio" name="f_' + f[0] + '" value="' + x[0] + '"' + ((gleich ? x[0] === keep : (x[0] === keep ? x[1] : !(x[0] === 'a' ? vb : va))) ? ' checked' : '') + '>' + esc(x[1]) + (gleich ? ' <em>gleich</em>' : '') + '</label>' : '<span class="am-sub">leer</span>') + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="dash-hint">Alle Fälle und Fahrzeuge landen im behaltenen Konto. Der Trello-Abgleich ordnet neue Karten danach diesem Konto zu und überschreibt die gewählten Stammdaten nicht.</p>' +
+      '<div class="crm-acts"><button type="button" class="dash-btn" id="dub-go">Zusammenführen</button><button type="button" class="crm-btn2" id="dub-no">Kein Duplikat</button><button type="button" class="crm-btn2" id="dub-next">Überspringen</button></div><div id="dub-msg"></div></div>';
+    box.querySelectorAll('[data-show]').forEach(function (b) { b.onclick = function () { state.filter = 'alle'; tabs(); loadList(); showCustomer(b.dataset.show); }; });
+    var weiter = function () { dub.liste.splice(i, 1); state.dubCount = dub.liste.length; tabs(); dubListe($('crm-list')); };
+    $('dub-next').onclick = function () { if (dub.liste.length) dubZeigen((i + 1) % dub.liste.length); };
+    $('dub-no').onclick = function () { sb.from('crm_keine_dubletten').upsert({ a: p.a, b: p.b }).then(function (r) { if (r.error) $('dub-msg').innerHTML = '<p class="dash-error">' + esc(r.error.message) + '</p>'; else weiter(); }); };
+    $('dub-go').onclick = function () {
+      var k = box.querySelector('input[name=keep]:checked').value, felder = {};
+      F.forEach(function (f) { var r = box.querySelector('input[name=f_' + f[0] + ']:checked'); if (r) felder[f[0]] = (r.value === 'a' ? A : B)[f[0]]; });
+      var behalten = k === 'a' ? A : B, weg = k === 'a' ? B : A;
+      $('dub-go').disabled = true;
+      sb.rpc('crm_zusammenfuehren', { p_behalten: behalten.id, p_weg: weg.id, p_felder: felder }).then(function (r) {
+        if (r.error) { $('dub-go').disabled = false; $('dub-msg').innerHTML = '<p class="dash-error">' + esc(r.error.message) + '</p>'; return; }
+        dub.liste = dub.liste.filter(function (x) { return x.a !== weg.id && x.b !== weg.id; });
+        state.dubCount = dub.liste.length; dub.sel = Math.min(i, Math.max(0, dub.liste.length - 1));
+        tabs(); dubListe($('crm-list'));
+      });
+    };
+  }
+
   /* Öffentliche Schnittstelle für index.html */
   window.AMCRM = {
-    show: function (which) { if (which === 'kanban') renderKanban(); else if (which === 'werkstaetten') renderWerkstaetten(); else renderCustomers(); },
+    show: function (which) { if (which === 'kanban') renderKanban(); else if (which === 'werkstaetten') renderWerkstaetten(); else if (which === 'wiedervorlagen') renderWiedervorlagen(); else renderCustomers(); },
     // Werkstattsuche (PLZ-Karte): Werkstätten nur noch aus Supabase, null = nicht angemeldet
     loadWerkstaetten: loadWerkstaettenFuerSuche,
     istWerkstattAdmin: istWerkstattAdmin,

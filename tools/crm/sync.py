@@ -116,10 +116,10 @@ def alle_karten(bid):
         before = min(k['id'] for k in teil)
 
 
-def kommentare(bid, seit):
+def kommentare(bid, seit, filter_='commentCard'):
     out, before = [], None
     for _ in range(200):
-        p = dict(filter='commentCard', limit=1000, fields='data,date', memberCreator_fields='fullName')
+        p = dict(filter=filter_, limit=1000, fields='data,date', memberCreator_fields='fullName')
         if seit: p['since'] = seit
         if before: p['before'] = before
         teil = trello(f'/boards/{bid}/actions', **p)
@@ -255,6 +255,7 @@ def main():
     jetzt = datetime.now(timezone.utc).isoformat(timespec='seconds')
     status = {r['key']: r['value'] for r in db.select('sync_state')}
     seit = status.get("kommentare_seit") or None  # leer = alle Kommentare neu holen
+    listen_seit = status.get("listen_seit") or None  # Listenwechsel für die Zeitleiste; leer = alle holen
 
     partner, karten, work = [], [], []
     for bid in boards:
@@ -281,6 +282,14 @@ def main():
             cid = ((a.get('data') or {}).get('card') or {}).get('id')
             if not cid: continue
             work.append({'id': a['id'], 'case_id': cid, 'art': 'kommentar', 'text': ((a.get('data') or {}).get('text') or '')[:4000],
+                         'erledigt': None, 'datum': a.get('date'), 'autor': (a.get('memberCreator') or {}).get('fullName')})
+        # Listenwechsel (Karte verschoben) für die Zeitleiste im Kundenkonto
+        for a in kommentare(bid, listen_seit, 'updateCard:idList'):
+            d = a.get('data') or {}
+            cid = (d.get('card') or {}).get('id')
+            von, nach = (d.get('listBefore') or {}).get('name'), (d.get('listAfter') or {}).get('name')
+            if not cid or not nach: continue
+            work.append({'id': a['id'], 'case_id': cid, 'art': 'liste', 'text': f'Von „{von or "?"}“ nach „{nach}“'[:2000],
                          'erledigt': None, 'datum': a.get('date'), 'autor': (a.get('memberCreator') or {}).get('fullName')})
         print(f"{b['name']}: {len(ks)} Karten")
 
@@ -400,7 +409,8 @@ def main():
     bekannt = {k['id'] for k in karten}
     db.upsert('case_work', [w for w in work if w['case_id'] in bekannt], 'id')
     n_teile = ersatzteile(db, jetzt)
-    db.upsert('sync_state', [{'key': 'kommentare_seit', 'value': jetzt}, {'key': 'letzter_abgleich', 'value': jetzt}], 'key')
+    db.upsert('sync_state', [{'key': 'kommentare_seit', 'value': jetzt}, {'key': 'listen_seit', 'value': jetzt},
+                             {'key': 'letzter_abgleich', 'value': jetzt}], 'key')
 
     ohne = sum(1 for f in faelle if not f['customer_id'])
     zeile = (f'{len(karten)} Karten aus {len(partner)} Boards · {len(neue_kunden)} neue Kundenkonten · '
