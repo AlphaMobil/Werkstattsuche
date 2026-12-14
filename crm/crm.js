@@ -691,8 +691,7 @@
     return '<div class="am-strip am-card">' +
       stat('Kundenkonten', nf(S.kunden)) +
       stat('Stammkunden (2+ Fälle)', nf(stamm) + '<small>' + Math.round(stamm / (S.kunden || 1) * 100) + ' % aller Kunden</small>') +
-      stat('Ø Durchlaufzeit', String(S.dauer_tage || 0).replace('.', ',') + ' Tage<small>erledigte Fälle, letzte 6 Monate</small>') +
-      stat('Karten ohne Kundenkonto', nf(S.ohne_konto) + '<small>' + nf(S.ohne_konto_offen) + ' davon offen</small>', S.ohne_konto_offen ? 'warn' : '') +
+      // Ø Durchlaufzeit und Karten ohne Kundenkonto: auf Nicks Wunsch entfernt (14.12.)
       '</div>';
   }
   var statsCache = {};

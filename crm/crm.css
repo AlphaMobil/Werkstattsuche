@@ -240,7 +240,7 @@ body.view-rechte #crm-rechte { display: block; }
 body.view-rechte .console, body.view-rechte #map-wrap, body.view-rechte #error-box, body.view-rechte #dashboard { display: none !important; }
 
 /* ---------------------------------------------------------------- Kundenkonten, übersichtlich (Dez. 2026) */
-#crm-stats .am-strip { display: inline-grid; grid-template-columns: repeat(4, auto); margin-bottom: 14px; max-width: 100%; }
+#crm-stats .am-strip { display: inline-grid; grid-template-columns: repeat(2, auto); margin-bottom: 14px; max-width: 100%; }
 #crm-stats .am-strip > div { padding: 9px 18px; border-top: 0 !important; border-left: 1px solid var(--border) !important; }
 #crm-stats .am-strip > div:first-child { border-left: 0 !important; }
 #crm-stats .am-strip b { font-size: 18px; }
