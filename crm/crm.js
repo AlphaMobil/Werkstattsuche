@@ -57,7 +57,7 @@
       });
     });
   }
-  function rerender() { if (current === 'customers') renderCustomers(); else if (current === 'kanban') renderKanban(); else if (current === 'werkstaetten') renderWerkstaetten(); else if (current === 'wiedervorlagen') renderWiedervorlagen(); }
+  function rerender() { if (current === 'customers') renderCustomers(); else if (current === 'kanban') renderKanban(); else if (current === 'werkstaetten') renderWerkstaetten(); else if (current === 'rechte') renderRechteSeite(); else if (current === 'wiedervorlagen') renderWiedervorlagen(); }
 
   function shell(id, title, eyebrow, body) {
     $(id).innerHTML = '<div class="dash-inner"><div class="dash-head"><div><div class="dash-eyebrow">' + eyebrow + '</div><h2 class="dash-title">' + title +
@@ -1368,17 +1368,43 @@
     });
   }
 
+  // Nutzer & Rechte als eigene Seite (aus der Kachel im Admin-Bereich)
+  function renderRechteSeite() {
+    current = 'rechte';
+    needLogin('crm-rechte', 'Nutzer & Rechte', ZURUECK_ADMIN).then(function (ok) {
+      if (!ok) return;
+      shell('crm-rechte', 'Nutzer & Rechte', ZURUECK_ADMIN, '<div id="crm-rechte-tab"></div>');
+      userLine('crm-rechte');
+      renderRechte('crm-rechte-tab');
+    });
+  }
+  // Kurzinfo für die Kachel im Admin-Bereich
+  function rechteInfo() {
+    return hatRecht('admin').then(function (admin) {
+      if (!admin) return null;
+      return Promise.all([sb.from('crm_rechte').select('email,rechte,admin'), sb.rpc('crm_nutzer')]).then(function (r) {
+        if (r[0].error || r[1].error) throw (r[0].error || r[1].error);
+        var rows = r[0].data || [], std = rows.filter(function (x) { return x.email === '*'; })[0] || { rechte: [] };
+        var name = function (k) { var f = RECHTE.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : k; };
+        var admins = rows.filter(function (x) { return x.admin; }).map(function (x) { return x.email; });
+        if (admins.indexOf(HAUPT_ADMIN) < 0) admins.unshift(HAUPT_ADMIN);
+        return { nutzer: (r[1].data || []).length, eigene: rows.filter(function (x) { return x.email !== '*'; }).length, admins: admins, standard: std.rechte.map(name) };
+      });
+    });
+  }
+
   /* Öffentliche Schnittstelle für index.html */
   window.AMCRM = {
     // Supabase-Client für andere Teile des Dashboards (Tourenplaner)
     client: client,
-    show: function (which) { if (which === 'kanban') renderKanban(); else if (which === 'werkstaetten') renderWerkstaetten(); else if (which === 'wiedervorlagen') renderWiedervorlagen(); else renderCustomers(); },
+    show: function (which) { if (which === 'rechte') renderRechteSeite(); else if (which === 'kanban') renderKanban(); else if (which === 'werkstaetten') renderWerkstaetten(); else if (which === 'wiedervorlagen') renderWiedervorlagen(); else renderCustomers(); },
     // Werkstattsuche (PLZ-Karte): Werkstätten nur noch aus Supabase, null = nicht angemeldet
     loadWerkstaetten: loadWerkstaettenFuerSuche,
     istWerkstattAdmin: istWerkstattAdmin,
     // Rechte pro E-Mail: null = nicht angemeldet, sonst Liste (z. B. ['plz','customers','admin'])
     rechte: meineRechte,
     renderRechte: renderRechte,
+    rechteInfo: rechteInfo,
     parseWerkstattZeile: parseZeile,
     renderStats: renderDashStats,
     // Aus dem Dashboard: Kundenkonto zu einer Trello-Karte öffnen
