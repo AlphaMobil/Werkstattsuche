@@ -252,7 +252,7 @@
         (akt && akt.url ? '<a class="ak-btn" href="' + esc(akt.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') + '</div></div>' +
         (akt ? '<ol class="ak-steps" title="Status von: ' + esc(akt.titel) + '">' + STEPS.map(function (s, i) {
           return '<li class="' + (i < step ? 'done' : i === step ? 'now' : '') + '">' + s + (i === step && akt.liste && step < 4 ? '<small>' + esc(akt.liste) + '</small>' : '') + '</li>'; }).join('') + '</ol>' : '') +
-        (offene.length ? '<div class="wv-kunde">' + offene.map(function (c) { return '<div class="wv-fall"><div class="wv-titel">Nächster Schritt' + (offene.length > 1 ? ' · ' + esc(c.titel) : '') + '</div><div data-wv="' + esc(c.id) + '"></div></div>'; }).join('') + '</div>' : '') +
+        (WIEDERVORLAGEN_AN && offene.length ? '<div class="wv-kunde">' + offene.map(function (c) { return '<div class="wv-fall"><div class="wv-titel">Nächster Schritt' + (offene.length > 1 ? ' · ' + esc(c.titel) : '') + '</div><div data-wv="' + esc(c.id) + '"></div></div>'; }).join('') + '</div>' : '') +
         '<div class="ak-cols"><aside>' +
           '<div class="ak-card"><h3>Kontakt</h3>' +
           '<div class="ak-ic">' + (tel ? '<a href="tel:' + esc(tel) + '">Anrufen</a>' : '<span>Anrufen</span>') + (k.email ? '<a href="mailto:' + esc(k.email) + '">E-Mail</a>' : '<span>E-Mail</span>') +
@@ -287,7 +287,7 @@
         '</section></div>';
       $('crm-edit').onclick = $('crm-edit2').onclick = function () { editCustomer(k); };
       var neuLaden = function () { if (state.sel === id) showCustomer(id); };
-      offene.forEach(function (c) { wvBox(box.querySelector('[data-wv="' + c.id.replace(/"/g, '') + '"]'), c, eins(c.crm_wiedervorlagen), neuLaden); });
+      if (WIEDERVORLAGEN_AN) offene.forEach(function (c) { wvBox(box.querySelector('[data-wv="' + c.id.replace(/"/g, '') + '"]'), c, eins(c.crm_wiedervorlagen), neuLaden); });
       var ctx = { k: k, v: v0, akt: akt, teil: teile.length ? teile[0].t.teil : '', termin: akt && akt.faellig ? new Date(akt.faellig).toLocaleString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', nachher: neuLaden };
       // Schnellaktionen vorerst nur für die Freigabeliste (Nick 14.12.)
       client().auth.getSession().then(function (rs) {
@@ -395,7 +395,7 @@
       var felder = ['Name', 'Firma', 'Strasse', 'PLZ', 'Ort', 'Telefon', 'E-Mail', 'Fahrzeug', 'FIN', 'km', 'Inspektion', 'Kaufdatum'].filter(function (x) { return f[x]; });
       var d = dialog(esc(c.titel),
         '<p style="margin:0 0 10px">' + stBadge(c) + ' <span class="crm-badge">' + esc(pName(c.partner_id)) + '</span> <span class="dash-meta">angelegt ' + fmtD(c.angelegt) + (c.faellig ? ' · fällig ' + fmtD(c.faellig) : '') + '</span></p>' +
-        (offen || wv ? '<div class="wv-titel">Nächster Schritt</div><div id="crm-wv-case" style="margin-bottom:12px"></div>' : '') +
+        (WIEDERVORLAGEN_AN && (offen || wv) ? '<div class="wv-titel">Nächster Schritt</div><div id="crm-wv-case" style="margin-bottom:12px"></div>' : '') +
         (felder.length ? '<div class="crm-facts">' + felder.map(function (x) { return fact(x, f[x]); }).join('') + '</div>' : '') +
         (checks.length ? '<div class="crm-sub">Checkliste</div><ul class="crm-work">' + checks.map(function (x) { return '<li>' + (x.erledigt ? '✅ ' : '⬜ ') + esc(x.text) + '</li>'; }).join('') + '</ul>' : '') +
         ((c.case_parts || []).length ? '<div class="crm-sub">Ersatzteile</div>' + teileHTML(c.case_parts.slice().sort(function (a, b) { return (b.datum || '').localeCompare(a.datum || ''); }).map(function (t) { return { t: t, c: c }; }), true) : '') +
@@ -942,6 +942,8 @@
   function werkstattGeaendert() { if (window.onWerkstaettenGeaendert) window.onWerkstaettenGeaendert(); }
 
   /* ------------------------------------------------------------------ Wiedervorlagen, Schnellaktionen, Dubletten, Verlauf */
+  // „Nächster Schritt“ (Wiedervorlagen) vorerst aus (Nick 14.12.: keine Verwendung); Code und Tabelle bleiben
+  var WIEDERVORLAGEN_AN = false;
   var heute = function () { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
   var plusTage = function (n, von) { var d = von ? new Date(von + 'T12:00:00') : new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
   var tagText = function (iso) {
@@ -1148,7 +1150,7 @@
   // Zeitleiste im Kundenkonto
   var TL_ART = { fall: ['Neuer Fall', '#00223E', 'F'], kommentar: ['Kommentar', '#004177', 'K'], liste: ['Status', '#0f6b5c', 'S'], teil: ['Teile', '#e0782a', 'T'],
     wv: ['Wiedervorlage', '#b58900', 'W'], nachricht: ['Nachricht', '#6a4fb3', 'N'], anruf: ['Nachricht', '#6a4fb3', 'A'], konto: ['Konto', '#667085', 'K'] };
-  var TL_FILTER = [['fall', 'Neue Fälle'], ['kommentar', 'Kommentare'], ['liste', 'Status'], ['teil', 'Teile'], ['wv', 'Wiedervorlagen'], ['nachricht', 'Nachrichten']];
+  var TL_FILTER = [['fall', 'Neue Fälle'], ['kommentar', 'Kommentare'], ['liste', 'Status'], ['teil', 'Teile'], ['nachricht', 'Nachrichten']];
   var tlAus = {};
   function zeitleiste(cs, vl) {
     var ev = [], fallName = {};
