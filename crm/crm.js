@@ -20,11 +20,31 @@
     sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
     sb.auth.onAuthStateChange(function (ev) {
       if (ev === 'PASSWORD_RECOVERY') return setTimeout(newPassword, 300);
-      if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') { rerender(); if (window.onCrmAuth) window.onCrmAuth(ev); }
+      if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') { rechteCache = { mail: null, p: null }; rerender(); if (window.onCrmAuth) window.onCrmAuth(ev); }
     });
     return sb;
   }
   var current = null;
+
+  /* Rechte pro E-Mail: Tabelle crm_rechte, gepflegt im Admin-Bereich, durchgesetzt per RLS
+   * (supabase/migrations/010_rechte.sql). Hier nur fürs Ein-/Ausblenden der Menüpunkte. */
+  var RECHTE = [['plz', 'PLZ-Karte', 'Werkstattsuche'], ['dashboard', 'Dashboard', 'Offene Karten, Auswertung'], ['customers', 'Kunden', 'Kundenkonten lesen und bearbeiten'],
+    ['schnellaktionen', 'Anrufen / E-Mail', 'Knöpfe im Kundenkonto'], ['werkstaetten', 'Werkstätten', 'Anlegen und bearbeiten'], ['cases', 'Fallübersicht', 'Fälle auf der Karte'], ['tour', 'Tourenplaner', 'Touren planen']];
+  var rechteCache = { mail: null, p: null };
+  // null = nicht im CRM angemeldet, sonst Liste der Rechte (Admins: alle + 'admin')
+  function meineRechte() {
+    var c = client(); if (!c) return Promise.resolve(null);
+    return c.auth.getSession().then(function (r) {
+      var s = r.data && r.data.session;
+      if (!s) { rechteCache = { mail: null, p: null }; return null; }
+      var mail = String(s.user.email || '').toLowerCase();
+      if (rechteCache.mail !== mail || !rechteCache.p) {
+        rechteCache = { mail: mail, p: c.rpc('meine_rechte').then(function (x) { if (x.error) { rechteCache.p = null; throw x.error; } return x.data || []; }) };
+      }
+      return rechteCache.p;
+    });
+  }
+  function hatRecht(r) { return meineRechte().then(function (l) { return !!l && l.indexOf(r) >= 0; }).catch(function () { return false; }); }
   // Nach dem Link „Passwort vergessen“: neues Passwort festlegen
   function newPassword() {
     var d = dialog('Neues Passwort festlegen', '<form class="crm-form" id="crm-npw"><label class="wide">Neues Passwort (mindestens 8 Zeichen)<input class="crm-input" type="password" minlength="8" required autocomplete="new-password" name="pw"></label>' +
@@ -55,7 +75,7 @@
       if (r.data && r.data.session) return true;
       var mode = 'login';
       shell(id, title, eyebrow, '<form class="dash-panel crm-login" id="' + id + '-login"><div class="dash-panel-title" id="' + id + '-head">Anmelden</div>' +
-        '<p class="dash-hint" id="' + id + '-hint">Kundendaten sind geschützt. Melde dich mit deiner Alpha-Mobil-Adresse und deinem CRM-Passwort an.</p>' +
+        '<p class="dash-hint" id="' + id + '-hint">Melde dich mit deiner E-Mail und deinem CRM-Passwort an. Welche Bereiche du danach siehst, legt der Admin fest.</p>' +
         '<input type="email" required autocomplete="email" placeholder="name@alpha-mobil.com" id="' + id + '-mail">' +
         '<input type="password" required minlength="8" autocomplete="current-password" placeholder="Passwort" id="' + id + '-pw" style="margin-top:8px">' +
         '<button class="dash-btn" type="submit" id="' + id + '-go">Anmelden</button>' +
@@ -81,7 +101,7 @@
         pw.autocomplete = m === 'register' ? 'new-password' : 'current-password';
         $(id + '-hint').textContent = m === 'register' ? 'Wähle ein Passwort (mindestens 8 Zeichen). Danach bekommst du eine E-Mail mit einem Bestätigungslink. Den einmal öffnen, egal wo, dann hier anmelden.'
           : m === 'forgot' ? 'Du bekommst einen Link per E-Mail. Öffne ihn im Browser, dort legst du ein neues Passwort fest. Danach kannst du dich auch in der App damit anmelden.'
-          : 'Kundendaten sind geschützt. Melde dich mit deiner Alpha-Mobil-Adresse und deinem CRM-Passwort an.';
+          : 'Melde dich mit deiner E-Mail und deinem CRM-Passwort an. Welche Bereiche du danach siehst, legt der Admin fest.';
         msg.textContent = '';
       };
       $(id + '-reg').onclick = function () { setMode(mode === 'register' ? 'login' : 'register'); };
@@ -136,6 +156,15 @@
   function renderCustomers() {
     current = 'customers';
     needLogin('crm-customers', 'Kundenkonten', 'CRM').then(function (ok) {
+      if (!ok) return false;
+      return meineRechte().catch(function () { return []; }).then(function (l) {
+        if (l && l.indexOf('customers') >= 0) return true;
+        shell('crm-customers', l && l.length ? 'Kundenkonten' : 'Kein Zugriff', 'CRM', '<div class="dash-panel crm-login"><div class="dash-panel-title">Kein Zugriff</div><p class="dash-hint">' +
+          (l && l.length ? 'Für deine E-Mail sind die Kundenkonten nicht freigeschaltet.' : 'Für deine E-Mail ist noch kein Menüpunkt freigeschaltet.') + ' Freigaben vergibt der Admin im Admin-Bereich.</p></div>');
+        userLine('crm-customers');
+        return false;
+      });
+    }).then(function (ok) {
       if (!ok) return;
       shell('crm-customers', 'Kundenkonten', 'CRM',
         '<div id="crm-stats"></div><div class="crm-toolbar"><input type="search" class="crm-input" id="crm-q" placeholder="Name, PLZ, Ort, Telefon, E-Mail oder FIN" value="' + esc(state.q) + '">' +
@@ -289,11 +318,8 @@
       var neuLaden = function () { if (state.sel === id) showCustomer(id); };
       if (WIEDERVORLAGEN_AN) offene.forEach(function (c) { wvBox(box.querySelector('[data-wv="' + c.id.replace(/"/g, '') + '"]'), c, eins(c.crm_wiedervorlagen), neuLaden); });
       var ctx = { k: k, v: v0, akt: akt, teil: teile.length ? teile[0].t.teil : '', termin: akt && akt.faellig ? new Date(akt.faellig).toLocaleString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', nachher: neuLaden };
-      // Schnellaktionen vorerst nur für die Freigabeliste (Nick 14.12.)
-      client().auth.getSession().then(function (rs) {
-        var mail = String((rs.data && rs.data.session && rs.data.session.user && rs.data.session.user.email) || '').toLowerCase();
-        var qb = box.querySelector('.qa-btns'); if (qb && SCHNELLAKTIONEN_FUER.indexOf(mail) >= 0) qb.hidden = false;
-      });
+      // Schnellaktionen nur mit Recht „Anrufen / E-Mail“ (Admin-Bereich)
+      hatRecht('schnellaktionen').then(function (ja) { var qb = box.querySelector('.qa-btns'); if (qb && ja) qb.hidden = false; });
       box.querySelector('.qa-btns').onclick = function (e) { var b = e.target.closest('[data-qa]'); if (b) schnell(b.dataset.qa, ctx); };
       // E-Mail: Klick öffnet direkt das Mailprogramm des Computers (mailto), Vermerk im Verlauf
       var md = $('qa-mail-direkt'); if (md) md.addEventListener('click', function () { verlauf({ customer_id: k.id, case_id: akt ? akt.id : null, art: 'nachricht', text: 'E-Mail an ' + k.email + ' geöffnet' }); });
@@ -758,25 +784,16 @@
     return window.geocodeAddressText(adr).then(function (c) { return c ? { lat: c.lat, lon: c.lon, geo_adresse: adr } : null; }).catch(function () { return null; });
   }
 
-  // Nur die Werkstatt-Verwaltung darf die Seite nutzen; die Datenbank erlaubt Schreiben ebenfalls nur ihr
-  // (supabase/migrations/008_werkstaetten_nur_admin.sql). Lesen für die Werkstattsuche bleibt für alle im Team.
-  var WERKSTATT_ADMINS = ['nn@alpha-mobil.com'];
-  // Anrufen / E-Mail / Mit Vorlage im Kundenkonto vorerst nur für diese Adressen
-  var SCHNELLAKTIONEN_FUER = ['nn@alpha-mobil.com'];
-  function istWerkstattAdmin() {
-    var c = client(); if (!c) return Promise.resolve(false);
-    return c.auth.getSession().then(function (r) {
-      var mail = r.data && r.data.session && r.data.session.user && r.data.session.user.email;
-      return !!mail && WERKSTATT_ADMINS.indexOf(String(mail).toLowerCase()) >= 0;
-    });
-  }
+  // Seite und Schreiben nur mit Recht „Werkstätten“ (Admin-Bereich); die Datenbank prüft dasselbe
+  // (supabase/migrations/010_rechte.sql). Lesen für die Werkstattsuche: Recht „PLZ-Karte“.
+  function istWerkstattAdmin() { return hatRecht('werkstaetten'); }
   function renderWerkstaetten() {
     current = 'werkstaetten';
     needLogin('crm-werkstaetten', 'Werkstätten', 'CRM').then(function (ok) {
       if (!ok) return false;
       return istWerkstattAdmin().then(function (admin) {
         if (admin) return true;
-        shell('crm-werkstaetten', 'Werkstätten', 'CRM', '<div class="dash-panel crm-login"><div class="dash-panel-title">Kein Zugriff</div><p class="dash-hint">Die Werkstätten-Verwaltung ist nur für die Werkstatt-Verwaltung freigeschaltet. Die Werkstattsuche auf der PLZ-Karte kannst du wie gewohnt nutzen.</p></div>');
+        shell('crm-werkstaetten', 'Werkstätten', 'CRM', '<div class="dash-panel crm-login"><div class="dash-panel-title">Kein Zugriff</div><p class="dash-hint">Für deine E-Mail ist die Werkstätten-Verwaltung nicht freigeschaltet. Freigaben vergibt der Admin im Admin-Bereich.</p></div>');
         userLine('crm-werkstaetten');
         return false;
       });
@@ -1257,12 +1274,80 @@
     };
   }
 
+  /* ------------------------------------------------- Admin-Bereich: Nutzer & Rechte */
+  var HAUPT_ADMIN = 'nn@alpha-mobil.com'; // bleibt immer Admin (in der Datenbank genauso), damit sich niemand aussperrt
+  function renderRechte(elId) {
+    var el = $(elId); if (!el) return;
+    hatRecht('admin').then(function (admin) {
+      if (!admin) { el.innerHTML = ''; return; }
+      el.innerHTML = '<div class="dash-panel"><div class="dash-panel-title">Nutzer &amp; Rechte</div><div class="dash-empty">Wird geladen …</div></div>';
+      Promise.all([sb.from('crm_rechte').select('*'), sb.rpc('crm_nutzer')]).then(function (r) {
+        if (r[0].error || r[1].error) throw (r[0].error || r[1].error);
+        var zeilen = {}, std = null;
+        (r[0].data || []).forEach(function (x) { if (x.email === '*') std = x; else zeilen[x.email] = { email: x.email, eigen: x, zuletzt: null }; });
+        (r[1].data || []).forEach(function (u) { var z = zeilen[u.email] || (zeilen[u.email] = { email: u.email, eigen: null }); z.zuletzt = u.zuletzt; z.konto = true; });
+        std = std || { email: '*', rechte: [], admin: false };
+        var liste = Object.keys(zeilen).sort().map(function (k) { return zeilen[k]; });
+        var box = function (email, recht, an, aus, titel) { return '<td class="ar-c"><input type="checkbox" data-e="' + esc(email) + '" data-r="' + recht + '"' + (an ? ' checked' : '') + (aus ? ' disabled' : '') + ' title="' + esc(titel) + '"></td>'; };
+        var zeile = function (z) {
+          var e = z.email, eig = z.eigen, haupt = e === HAUPT_ADMIN, isStd = e === '*';
+          var rechte = isStd ? std.rechte : (eig ? eig.rechte : std.rechte), adm = haupt || (eig && eig.admin);
+          return '<tr class="' + (!isStd && !eig ? 'ar-std' : '') + '"><td><b>' + (isStd ? 'Standard' : esc(e)) + '</b><small>' +
+            (isStd ? 'gilt für alle Alpha-Mobil-Adressen ohne eigene Zeile' : (eig ? (adm ? 'Admin · sieht alles' : 'eigene Rechte') : 'nutzt Standard') +
+              (z.konto ? (z.zuletzt ? ' · zuletzt ' + fmtD(z.zuletzt) : ' · noch nie angemeldet') : ' · noch kein Zugang angelegt')) + '</small></td>' +
+            RECHTE.map(function (x) { return box(e, x[0], adm || rechte.indexOf(x[0]) >= 0, adm, x[1]); }).join('') +
+            (isStd ? '<td class="ar-c">–</td><td></td>' : box(e, 'admin', adm, haupt, 'Admin: sieht alles und verwaltet Rechte') +
+              '<td class="ar-c">' + (eig && !haupt ? '<button type="button" class="dash-link-btn" data-reset="' + esc(e) + '" title="Eigene Rechte löschen, dann gilt wieder der Standard">Standard</button>' : '') + '</td>') + '</tr>';
+        };
+        el.innerHTML = '<div class="dash-panel"><div class="am-head"><div class="dash-panel-title" style="margin:0">Nutzer &amp; Rechte</div><span class="dash-meta" id="ar-msg"></span></div>' +
+          '<p class="dash-hint">Haken = Menüpunkt sichtbar und nutzbar. Ohne Haken ist der Menüpunkt für diese E-Mail ausgeblendet, und die Datenbank gibt die Daten auch nicht heraus. Änderungen werden sofort gespeichert und gelten beim nächsten Laden der Seite.</p>' +
+          '<div class="ar-wrap"><table class="ar-tab"><thead><tr><th>E-Mail</th>' + RECHTE.map(function (x) { return '<th title="' + esc(x[2]) + '">' + esc(x[1]) + '</th>'; }).join('') + '<th>Admin</th><th></th></tr></thead><tbody>' +
+          zeile({ email: '*' }) + liste.map(zeile).join('') + '</tbody></table></div>' +
+          '<form class="crm-toolbar" id="ar-neu" style="margin:12px 0 0"><input type="email" class="crm-input" required placeholder="neue E-Mail, z. B. name@alpha-mobil.com" style="max-width:360px">' +
+          '<button class="dash-btn" type="submit">+ E-Mail hinzufügen</button></form>' +
+          '<p class="dash-hint" style="margin:6px 0 0">Neue Personen legen danach selbst ihren Zugang an („Noch kein Passwort? Zugang anlegen“ bei der Anmeldung). Adressen außerhalb von alpha-mobil.com brauchen eine eigene Zeile hier.</p></div>';
+        var msg = function (t, fehler) { var m = $('ar-msg'); if (m) { m.textContent = t; m.style.color = fehler ? 'var(--danger, #c0392b)' : ''; } };
+        var speichern = function (row) {
+          msg('Wird gespeichert …');
+          return sb.from('crm_rechte').upsert(row).then(function (x) {
+            if (x.error) { msg(x.error.message, true); return renderRechte(elId); }
+            msg('Gespeichert ✓');
+            if (row.email === rechteCache.mail || row.email === '*') { rechteCache = { mail: null, p: null }; if (window.onCrmAuth) window.onCrmAuth('RECHTE'); }
+            renderRechte(elId);
+          });
+        };
+        el.querySelector('tbody').addEventListener('change', function (ev) {
+          var cb = ev.target; if (!cb.dataset || !cb.dataset.e) return;
+          var e = cb.dataset.e, z = e === '*' ? { eigen: std } : zeilen[e], alt = z.eigen || { rechte: std.rechte, admin: false };
+          var row = { email: e, rechte: alt.rechte.slice(), admin: !!alt.admin };
+          if (cb.dataset.r === 'admin') row.admin = cb.checked;
+          else { row.rechte = row.rechte.filter(function (x) { return x !== cb.dataset.r; }); if (cb.checked) row.rechte.push(cb.dataset.r); }
+          speichern(row);
+        });
+        el.querySelector('tbody').addEventListener('click', function (ev) {
+          var b = ev.target.closest('[data-reset]'); if (!b) return;
+          msg('Wird gespeichert …');
+          sb.from('crm_rechte').delete().eq('email', b.dataset.reset).then(function (x) { if (x.error) return msg(x.error.message, true); msg('Auf Standard zurückgesetzt ✓'); renderRechte(elId); });
+        });
+        $('ar-neu').addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var e = ev.target.querySelector('input').value.trim().toLowerCase(); if (!e) return;
+          if (zeilen[e] && zeilen[e].eigen) return msg('Diese E-Mail steht schon in der Liste.', true);
+          speichern({ email: e, rechte: std.rechte.slice(), admin: false });
+        });
+      }).catch(function (e) { el.innerHTML = '<div class="dash-panel"><div class="dash-panel-title">Nutzer &amp; Rechte</div><div class="dash-error">' + esc(e.message || e) + '</div></div>'; });
+    });
+  }
+
   /* Öffentliche Schnittstelle für index.html */
   window.AMCRM = {
     show: function (which) { if (which === 'kanban') renderKanban(); else if (which === 'werkstaetten') renderWerkstaetten(); else if (which === 'wiedervorlagen') renderWiedervorlagen(); else renderCustomers(); },
     // Werkstattsuche (PLZ-Karte): Werkstätten nur noch aus Supabase, null = nicht angemeldet
     loadWerkstaetten: loadWerkstaettenFuerSuche,
     istWerkstattAdmin: istWerkstattAdmin,
+    // Rechte pro E-Mail: null = nicht angemeldet, sonst Liste (z. B. ['plz','customers','admin'])
+    rechte: meineRechte,
+    renderRechte: renderRechte,
     parseWerkstattZeile: parseZeile,
     renderStats: renderDashStats,
     // Aus dem Dashboard: Kundenkonto zu einer Trello-Karte öffnen
