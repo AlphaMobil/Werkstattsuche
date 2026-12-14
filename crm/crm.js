@@ -247,7 +247,7 @@
       box.innerHTML =
         '<div class="ak-top"><div><h2 class="ak-name">' + esc(name) + '</h2>' +
         '<div class="ak-meta">' + tags.map(esc).join(' · ') + '</div></div>' +
-        '<div class="ak-acts"><div class="qa-btns"><button type="button" class="qa-tel" data-qa="tel">Anrufen</button><button type="button" class="qa-wa" data-qa="wa">WhatsApp</button><button type="button" class="qa-mail" data-qa="mail">E-Mail</button></div>' +
+        '<div class="ak-acts"><div class="qa-btns"><button type="button" class="qa-tel" data-qa="tel">Anrufen</button><button type="button" class="qa-wa" data-qa="wa">WhatsApp</button>' + (k.email ? '<a class="qa-mail" id="qa-mail-direkt" href="mailto:' + esc(encodeURIComponent(k.email).replace(/%40/g, '@')) + '">E-Mail</a><button type="button" class="qa-mail qa-vorlage" data-qa="mail" title="E-Mail mit Vorlage">Mit Vorlage</button>' : '<button type="button" class="qa-mail" data-qa="mail">E-Mail</button>') + '</div>' +
         '<button type="button" class="crm-btn2" id="crm-edit">Bearbeiten</button>' +
         (akt && akt.url ? '<a class="ak-btn" href="' + esc(akt.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') + '</div></div>' +
         (akt ? '<ol class="ak-steps" title="Status von: ' + esc(akt.titel) + '">' + STEPS.map(function (s, i) {
@@ -290,6 +290,8 @@
       offene.forEach(function (c) { wvBox(box.querySelector('[data-wv="' + c.id.replace(/"/g, '') + '"]'), c, eins(c.crm_wiedervorlagen), neuLaden); });
       var ctx = { k: k, v: v0, akt: akt, teil: teile.length ? teile[0].t.teil : '', termin: akt && akt.faellig ? new Date(akt.faellig).toLocaleString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', nachher: neuLaden };
       box.querySelector('.qa-btns').onclick = function (e) { var b = e.target.closest('[data-qa]'); if (b) schnell(b.dataset.qa, ctx); };
+      // E-Mail: Klick öffnet direkt das Mailprogramm des Computers (mailto), Vermerk im Verlauf
+      var md = $('qa-mail-direkt'); if (md) md.addEventListener('click', function () { verlauf({ customer_id: k.id, case_id: akt ? akt.id : null, art: 'nachricht', text: 'E-Mail an ' + k.email + ' geöffnet' }); });
       var ev = zeitleiste(cs, vl), tlBox = $('crm-verlauf');
       var tlZeichnen = function () { tlBox.innerHTML = tlHTML(ev); };
       tlZeichnen();
@@ -1102,7 +1104,7 @@
         var text = f.t.value, v = V[+f.v.value];
         var url = mail ? 'mailto:' + encodeURIComponent(ziel) + '?subject=' + encodeURIComponent(f.s.value) + '&body=' + encodeURIComponent(text)
           : 'https://wa.me/' + ziel + '?text=' + encodeURIComponent(text);
-        if (mail) location.href = url; else window.open(url, '_blank', 'noopener');
+        if (mail) { var a = document.createElement('a'); a.href = url; document.body.appendChild(a); a.click(); a.remove(); } else window.open(url, '_blank', 'noopener');
         verlauf({ customer_id: k.id, case_id: ctx.akt ? ctx.akt.id : null, art: 'nachricht', text: (mail ? 'E-Mail' : 'WhatsApp') + (v ? ' „' + v.titel + '“' : '') + ': ' + text.slice(0, 1500) })
           .then(function () { d.close(); if (ctx.nachher) ctx.nachher(); });
       });
