@@ -2282,8 +2282,8 @@
       <div class="dash-inner">
         <div class="dash-head">
           <div>
-            <div class="dash-eyebrow">Einstellungen</div>
-            <h2 class="dash-title">Verbindungen &amp; Datenquellen</h2>
+            <div class="dash-eyebrow">Admin-Bereich</div>
+            <h2 class="dash-title">Nutzer, Rechte &amp; Verbindungen</h2>
           </div>
           <div class="dash-head-right">
             <span id="set-summary" class="dash-updated"></span>
@@ -2291,6 +2291,8 @@
             <button id="set-refresh-all" class="dash-btn" type="button">&#8635; Alles aktualisieren</button>
           </div>
         </div>
+        <!-- Nutzer & Rechte pro E-Mail (crm/crm.js renderRechte, Tabelle crm_rechte) -->
+        <div id="admin-rechte" style="margin-bottom:16px"></div>
         <div id="set-cards" class="set-cards"></div>
 
         <div class="dash-panel set-advanced">
@@ -2340,17 +2342,18 @@
       <button type="button" class="nav-close" id="nav-close" aria-label="Menü schließen">&times;</button>
     </div>
     <div class="nav-section-label">Einsatzleitzentrale</div>
-    <button type="button" class="nav-item" data-nav="plz"><span class="nav-ico">🗺️</span><span><b>PLZ-Karte</b><small>Partner &amp; Werkst&auml;tten finden</small></span></button>
-    <button type="button" class="nav-item" data-nav="dashboard"><span class="nav-ico">📊</span><span><b>Dashboard</b><small>Offene Karten, E-Mails, To-dos</small></span></button>
-    <button type="button" class="nav-item" data-nav="customers"><span class="nav-ico">👥</span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
+    <button type="button" class="nav-item" data-nav="login" id="nav-login"><span class="nav-ico">🔑</span><span><b>Anmelden</b><small>Mit deiner E-Mail im CRM anmelden</small></span></button>
+    <button type="button" class="nav-item" data-nav="plz" data-recht="plz" hidden><span class="nav-ico">🗺️</span><span><b>PLZ-Karte</b><small>Partner &amp; Werkst&auml;tten finden</small></span></button>
+    <button type="button" class="nav-item" data-nav="dashboard" data-recht="dashboard" hidden><span class="nav-ico">📊</span><span><b>Dashboard</b><small>Offene Karten, E-Mails, To-dos</small></span></button>
+    <button type="button" class="nav-item" data-nav="customers" data-recht="customers" hidden><span class="nav-ico">👥</span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
     <button type="button" class="nav-item" data-nav="wiedervorlagen" hidden><span class="nav-ico">⏰</span><span><b>Wiedervorlagen</b><small>Heute f&auml;llig und &uuml;berf&auml;llig</small></span></button>
     <button type="button" class="nav-item" data-nav="kanban" hidden><span class="nav-ico">🗂️</span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
-    <button type="button" class="nav-item" data-nav="werkstaetten" id="nav-werkstaetten" style="display:none"><span class="nav-ico">🔧</span><span><b>Werkst&auml;tten</b><small>Servicepartner anlegen &amp; bearbeiten</small></span></button>
-    <button type="button" class="nav-item" data-nav="cases"><span class="nav-ico">📍</span><span><b>Fall&uuml;bersicht</b><small>Alle F&auml;lle auf der Karte</small></span></button>
-    <button type="button" class="nav-item" data-nav="tour"><span class="nav-ico">🚐</span><span><b>Tourenplaner</b><small>Route f&uuml;r mehrere Adressen</small></span></button>
+    <button type="button" class="nav-item" data-nav="werkstaetten" id="nav-werkstaetten" data-recht="werkstaetten" hidden><span class="nav-ico">🔧</span><span><b>Werkst&auml;tten</b><small>Servicepartner anlegen &amp; bearbeiten</small></span></button>
+    <button type="button" class="nav-item" data-nav="cases" data-recht="cases" hidden><span class="nav-ico">📍</span><span><b>Fall&uuml;bersicht</b><small>Alle F&auml;lle auf der Karte</small></span></button>
+    <button type="button" class="nav-item" data-nav="tour" data-recht="tour" hidden><span class="nav-ico">🚐</span><span><b>Tourenplaner</b><small>Route f&uuml;r mehrere Adressen</small></span></button>
     <div class="nav-divider"></div>
-    <button type="button" class="nav-item" data-nav="settings"><span class="nav-ico">⚙️</span><span><b>Einstellungen</b><small>Trello, PLZ-Zuordnung, Verbindungen</small></span></button>
-    <button type="button" class="nav-item nav-refresh" id="nav-refresh-all"><span class="nav-ico">&#8635;</span><span><b>Alles aktualisieren</b><small>Trello, E-Mails, To-dos, Werkst&auml;tten, PLZ</small></span></button>
+    <button type="button" class="nav-item" data-nav="settings" data-recht="admin" hidden><span class="nav-ico">🛡️</span><span><b>Admin-Bereich</b><small>Nutzer &amp; Rechte, Trello, PLZ, Verbindungen</small></span></button>
+    <button type="button" class="nav-item nav-refresh" id="nav-refresh-all" hidden><span class="nav-ico">&#8635;</span><span><b>Alles aktualisieren</b><small>Trello, E-Mails, To-dos, Werkst&auml;tten, PLZ</small></span></button>
     <button type="button" class="nav-item" id="nav-logout"><span class="nav-ico">&#x21AA;</span><span><b>Abmelden</b><small>Startseite wieder anzeigen</small></span></button>
     <div class="nav-foot" id="nav-foot"></div>
   </nav>
@@ -2542,6 +2545,7 @@
         try { localStorage.setItem('dispatchUserName', who); } catch (e) {}
         setAccessToken(pw, lockRemember.checked);
         markAuthed(lockRemember.checked);
+        applyRechte();
         passwordInput.value = '';
         initMapIfNeeded();
         reloadSharedOverridesNow(true); // beim Seitenstart fehlte das Passwort noch
@@ -3506,16 +3510,36 @@
   }
 
   // CRM-Anmeldung/-Abmeldung und Änderungen im CRM: Werkstattsuche sofort aktualisieren
-  // Menüpunkt „Werkstätten“ nur für die Werkstatt-Verwaltung zeigen
-  function updateWerkstattAdminUI() {
-    if (!window.AMCRM || !window.AMCRM.istWerkstattAdmin) return;
-    window.AMCRM.istWerkstattAdmin().then(function(admin) {
-      ['nav-werkstaetten', 'werkstatt-crm-btn'].forEach(function(id) { var el = document.getElementById(id); if (el) el.style.display = admin ? '' : 'none'; });
+  // Menüpunkte nach den Rechten der angemeldeten E-Mail ein-/ausblenden (Admin-Bereich → Nutzer & Rechte).
+  // Ohne CRM-Anmeldung gibt es nur „Anmelden“. Die Datenbank setzt die Rechte zusätzlich per RLS durch.
+  var NAV_RECHT = { plz: 'plz', dashboard: 'dashboard', customers: 'customers', werkstaetten: 'werkstaetten', cases: 'cases', tour: 'tour', settings: 'admin' };
+  var meineRechteListe = null;
+  function darfAnsicht(v) { var r = NAV_RECHT[v]; return !r || (!!meineRechteListe && meineRechteListe.indexOf(r) >= 0); }
+  window.darfAnsicht = darfAnsicht;
+  function applyRechte() {
+    if (!window.AMCRM || !window.AMCRM.rechte) return;
+    window.AMCRM.rechte().catch(function() { return []; }).then(function(l) {
+      meineRechteListe = l;
+      document.querySelectorAll('#nav-drawer [data-recht]').forEach(function(b) { b.hidden = !l || l.indexOf(b.getAttribute('data-recht')) < 0; });
+      document.getElementById('nav-login').hidden = !!l;
+      document.getElementById('nav-refresh-all').hidden = !l || !l.length;
+      var wb = document.getElementById('werkstatt-crm-btn'); if (wb) wb.style.display = l && l.indexOf('werkstaetten') >= 0 ? '' : 'none';
+      var tb = document.getElementById('tour-planner-btn'); if (tb) tb.style.display = l && l.indexOf('tour') >= 0 ? '' : 'none';
+      if (!document.body.classList.contains('authed')) return;
+      if (!l) { if (currentView !== 'customers') switchToCrmView('customers'); return; }
+      if (darfAnsicht(currentView)) return;
+      var erste = ['plz', 'dashboard', 'customers', 'cases', 'tour', 'werkstaetten', 'settings'].filter(darfAnsicht)[0];
+      if (erste === 'plz') switchToPlzView();
+      else if (erste === 'dashboard') switchToDashboardView();
+      else if (erste === 'cases') switchToCasesView();
+      else if (erste === 'tour') switchToTourView();
+      else if (erste === 'settings') switchToSettingsView();
+      else switchToCrmView(erste || 'customers'); // ohne Rechte zeigt „Kunden“ den Hinweis „Kein Zugriff“
     });
   }
-  updateWerkstattAdminUI();
+  setTimeout(applyRechte, 0);
   window.onCrmAuth = function(ev) {
-    updateWerkstattAdminUI();
+    applyRechte();
     if (ev === 'SIGNED_OUT') { werkstaetten = []; werkstattCoords = {}; try { localStorage.removeItem(WERKSTATT_CACHE_KEY); } catch (e) {} showWerkstattLoginHint(); return; }
     if (map) loadFromSourceUrl('', true);
   };
@@ -5564,6 +5588,7 @@
       panel.style.display = 'block';
     }
     renderSettingsPage();
+    if (window.AMCRM && window.AMCRM.renderRechte) window.AMCRM.renderRechte('admin-rechte');
     updateNavActive();
     document.getElementById('settings-page').scrollTop = 0;
   }
@@ -5699,7 +5724,7 @@
         ['Werkstätten', String(wTotal)],
         ['Auf der Karte geortet', Math.max(0, wDone - wFail) + ' von ' + wTotal + (wDone < wTotal ? ' (läuft noch …)' : '')]
       ],
-      actions: [{ id: 'werkstatt-refresh', label: 'Liste neu laden' }].concat(document.getElementById('nav-werkstaetten') && document.getElementById('nav-werkstaetten').style.display !== 'none' ? [{ id: 'open-werkstatt-cfg', label: 'Im CRM bearbeiten', subtle: true }] : []).concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
+      actions: [{ id: 'werkstatt-refresh', label: 'Liste neu laden' }].concat(darfAnsicht('werkstaetten') ? [{ id: 'open-werkstatt-cfg', label: 'Im CRM bearbeiten', subtle: true }] : []).concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
       test: function() {
         return window.AMCRM.loadWerkstaetten().then(function(d) {
           if (d === null) throw new Error('Nicht im CRM angemeldet');
@@ -5883,7 +5908,7 @@
   var navDrawer = document.getElementById('nav-drawer');
   var navBackdrop = document.getElementById('nav-backdrop');
   var navMenuBtn = document.getElementById('nav-menu-btn');
-  var NAV_LABELS = { plz: 'PLZ-Karte', dashboard: 'Dashboard', cases: 'Fallübersicht', settings: 'Einstellungen' };
+  var NAV_LABELS = { plz: 'PLZ-Karte', dashboard: 'Dashboard', cases: 'Fallübersicht', settings: 'Admin-Bereich' };
 
   function openNav() {
     document.body.classList.add('nav-open');
@@ -5924,6 +5949,7 @@
   document.getElementById('brand-home').addEventListener('click', function(e) {
     e.preventDefault();
     if (document.body.classList.contains('nav-open')) closeNav();
+    if (!darfAnsicht('plz')) return;
     switchToPlzView();
     window.scrollTo(0, 0);
     setTimeout(function() { var i = document.getElementById('plz-input'); if (i && window.innerWidth > 760) i.focus(); }, 80);
@@ -5937,6 +5963,8 @@
     b.addEventListener('click', function() {
       var target = b.getAttribute('data-nav');
       closeNav();
+      if (target === 'login') { switchToCrmView('customers'); return; }
+      if (!darfAnsicht(target)) return;
       if (target === 'plz') switchToPlzView();
       else if (target === 'dashboard') switchToDashboardView();
       else if (target === 'cases') switchToCasesView();
@@ -7326,6 +7354,7 @@
     var b = e.target.closest && e.target.closest('[data-crm-card]');
     if (!b || !window.AMCRM) return;
     e.preventDefault();
+    if (!darfAnsicht('customers')) return;
     switchToCrmView('customers');
     window.AMCRM.openByCard(b.getAttribute('data-crm-card'));
   });
