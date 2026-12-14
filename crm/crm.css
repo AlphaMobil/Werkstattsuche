@@ -166,3 +166,13 @@ body.view-werkstaetten .console, body.view-werkstaetten #map-wrap, body.view-wer
 .cw-table tbody tr:hover, .cw-table tbody tr:focus { background: var(--surface-2); outline: none; }
 .cw-table a { color: inherit; }
 .cw-nr { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cw-labels .crm-badge { margin: 0 2px 2px 0; display: inline-block; white-space: nowrap; }
+.cw-ms-wrap { position: relative; display: grid; gap: 4px; }
+.cw-ms-lab { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.cw-ms-btn { text-align: left; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 42px; padding-right: 30px; position: relative; }
+.cw-ms-ph { color: var(--text-muted); }
+.cw-ms-caret { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+.cw-ms-pop { position: absolute; top: 100%; left: 0; z-index: 20; margin-top: 4px; min-width: 240px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px; }
+.cw-ms-opt { display: flex !important; grid-template-columns: none !important; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 6px; font: 500 13.5px var(--font-body) !important; color: var(--text) !important; cursor: pointer; }
+.cw-ms-opt:hover { background: var(--surface-2); }
+.cw-ms-opt input { width: 16px; height: 16px; margin: 0; }
