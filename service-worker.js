@@ -13,7 +13,7 @@
  * merkt von alldem nichts.
  */
 
-var CACHE_NAME = 'alpha-mobil-shell-v24';
+var CACHE_NAME = 'alpha-mobil-shell-v25';
 var APP_SHELL = [
   './index.html',
   './plz-coords.json',

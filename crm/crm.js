@@ -140,16 +140,18 @@
     return Promise.all([
       sb.from('partners').select('id,name'),
       sb.from('sync_state').select('value').eq('key', 'letzter_abgleich').maybeSingle(),
-      sb.from('cases').select('id', { count: 'exact', head: true }).is('customer_id', null).eq('archiviert', false).eq('status', 'offen')
+      sb.from('cases').select('titel,liste,status,archiviert,faellig_erledigt').is('customer_id', null).eq('archiviert', false).eq('status', 'offen').limit(5000)
     ]).then(function (r) {
       (r[0].data || []).forEach(function (p) { state.partners[p.id] = p.name; });
       state.lastSync = r[1].data ? r[1].data.value : '';
-      state.inboxCount = r[2].count || 0;
+      state.inboxCount = (r[2].data || []).filter(istOffen).length;
     });
   }
   var pName = function (id) { return state.partners[id] || ''; };
   var stBadge = function (c) {
-    var cls = c.status === 'erledigt' ? 'ok' : c.status === 'geschlossen' ? '' : (/eingang|neu/i.test(c.liste || '') ? 'amber' : 'blue');
+    // Farbe nach den Regeln der Seite „Fälle“: nur wirklich offene Karten blau/gelb
+    var cls = istOffen(c) ? (/eingang|neu/i.test(c.liste || '') ? 'amber' : 'blue')
+      : c.status === 'geschlossen' ? '' : (c.status === 'erledigt' || c.faellig_erledigt || AUS_LISTE.test(c.liste || '')) ? 'ok' : '';
     return '<span class="crm-badge ' + cls + '">' + esc(c.liste || c.status) + (c.archiviert ? ' · archiviert' : '') + '</span>';
   };
 
@@ -189,11 +191,13 @@
     var lc = $('crm-lc'); if (lc) lc.textContent = '';
     if (state.filter === 'dubletten') return dubListe(list);
     if (state.filter === 'inbox') {
-      var qq = sb.from('cases').select('id,titel,liste,status,angelegt,partner_id,felder,archiviert').is('customer_id', null).eq('archiviert', false).eq('status', 'offen').order('angelegt', { ascending: false }).limit(200);
+      var qq = sb.from('cases').select('id,titel,liste,status,angelegt,partner_id,felder,archiviert,faellig_erledigt').is('customer_id', null).eq('archiviert', false).eq('status', 'offen').order('angelegt', { ascending: false }).limit(200);
       if (q) qq = qq.or(ilikeOr(['titel', 'beschreibung'], q));
       return qq.then(function (r) {
         if (r.error) { list.innerHTML = '<div class="dash-error">' + esc(r.error.message) + '</div>'; return; }
-        list.innerHTML = (r.data || []).map(function (c) {
+        var karten = (r.data || []).filter(istOffen);
+        if (lc) lc.textContent = karten.length + ' offene Karten ohne Kundenkonto';
+        list.innerHTML = karten.map(function (c) {
           return '<button type="button" class="crm-item" data-case="' + esc(c.id) + '"><b>' + esc(c.titel) + '</b><span>' + esc(pName(c.partner_id)) + ' · ' + fmtD(c.angelegt) + '</span></button>';
         }).join('') || '<div class="dash-empty">Alle offenen Karten haben ein Kundenkonto.</div>';
       });
@@ -274,7 +278,7 @@
   }
   var STEPS = ['Neu', 'Terminiert', 'In Bearbeitung', 'Warten', 'Erledigt'];
   function stepOf(c) {
-    if (c.status !== 'offen') return 4;
+    if (!istOffen(c)) return 4;
     var l = String(c.liste || '').toLowerCase();
     if (/warte|ersatzteil|rückmeld|ruckmeld|schwebend/.test(l)) return 3;
     if (/termin|tour|runde|\bkw\s?\d|\d{1,2}\.\d{1,2}/.test(l)) return 1;
