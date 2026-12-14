@@ -1077,6 +1077,14 @@
   .cv-chip i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
   .cv-chip small { font: 500 11.5px var(--font-mono); color: var(--text-muted); }
   .cv-chip.off { opacity: .45; }
+  .cv-chip-w { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); overflow: hidden; }
+  .cv-chip-w .cv-chip { border: 0; border-radius: 0; background: none; }
+  .cv-chip-w.nur { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-dim); }
+  .cv-only { border: 0; border-left: 1px solid var(--border); background: var(--surface-2); color: var(--accent); font: 600 11px var(--font-body); padding: 0 9px; cursor: pointer; display: none; }
+  .cv-only:hover { background: var(--accent); color: #fff; }
+  .cv-chip-w:hover .cv-only, .cv-chip-w:focus-within .cv-only, .cv-chip-w.nur .cv-only { display: block; }
+  @media (hover: none) { .cv-only { display: block; } }
+  .cv-alle.on { border-color: var(--accent); color: var(--accent); }
   .cv-chip.off i { background: var(--text-dim) !important; }
   #dashboard.cv-tab-tabelle #cv-karte, #dashboard.cv-tab-karte #dash-table-panel,
   #dashboard.cv-tab-auswertung .cv-ctl, #dashboard.cv-tab-auswertung #cv-karte, #dashboard.cv-tab-auswertung #dash-table-panel,
@@ -4560,9 +4568,14 @@
     var n = {};
     alle.forEach(function(c) { var p = casePartner(c); n[p] = (n[p] || 0) + 1; });
     var namen = Object.keys(partnerColors).filter(function(p) { return n[p]; });
-    cvEl('cv-chips').innerHTML = namen.map(function(p) {
-      return '<button type="button" class="cv-chip' + (cv.aus[p] ? ' off' : '') + '" data-p="' + escapeAttrCase(p) + '" title="Ein- oder ausblenden"><i style="background:' + casePartnerColor(p) + '"></i>' + escapeAttrCase(p) + ' <small>' + n[p] + '</small></button>';
-    }).join('');
+    var anz = namen.filter(function(p) { return !cv.aus[p]; }).length;
+    // „Alle“ setzt zurück; „nur“ am Chip zeigt mit einem Klick nur diesen Partner
+    cvEl('cv-chips').innerHTML = '<button type="button" class="cv-chip cv-alle' + (anz === namen.length ? ' on' : '') + '" data-alle="1" title="Alle Partner zeigen">Alle <small>' + alle.length + '</small></button>' +
+      namen.map(function(p) {
+        var nur = anz === 1 && !cv.aus[p];
+        return '<span class="cv-chip-w' + (cv.aus[p] ? ' off' : '') + (nur ? ' nur' : '') + '"><button type="button" class="cv-chip' + (cv.aus[p] ? ' off' : '') + '" data-p="' + escapeAttrCase(p) + '" title="Ein- oder ausblenden"><i style="background:' + casePartnerColor(p) + '"></i>' + escapeAttrCase(p) + ' <small>' + n[p] + '</small></button>' +
+          '<button type="button" class="cv-only" data-only="' + escapeAttrCase(p) + '" title="' + (nur ? 'Wieder alle Partner zeigen' : 'Nur ' + escapeAttrCase(p) + ' zeigen') + '">' + (nur ? 'alle' : 'nur') + '</button></span>';
+      }).join('');
     document.querySelectorAll('#cv-tabs button').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-v') === cv.tab); });
     if (dashEl) ['karte', 'tabelle', 'auswertung'].forEach(function(v) { dashEl.classList.toggle('cv-tab-' + v, cv.tab === v); });
   }
@@ -4693,9 +4706,18 @@
       renderCasePins();
     });
     cvEl('cv-chips').addEventListener('click', function(e) {
-      var b = e.target.closest('.cv-chip'); if (!b) return;
-      var p = b.getAttribute('data-p');
-      if (cv.aus[p]) delete cv.aus[p]; else cv.aus[p] = 1;
+      var o = e.target.closest('.cv-only'), a = e.target.closest('[data-alle]'), b = e.target.closest('.cv-chip');
+      if (o) {
+        var q = o.getAttribute('data-only');
+        var schon = !cv.aus[q] && Object.keys(partnerColors).every(function(x) { return x === q || cv.aus[x]; });
+        cv.aus = {};
+        if (!schon) Object.keys(partnerColors).forEach(function(x) { if (x !== q) cv.aus[x] = 1; });
+      } else if (a) {
+        cv.aus = {};
+      } else if (b) {
+        var p = b.getAttribute('data-p');
+        if (cv.aus[p]) delete cv.aus[p]; else cv.aus[p] = 1;
+      } else return;
       try { localStorage.setItem(CASE_AUS_KEY, JSON.stringify(cv.aus)); } catch (e2) {}
       renderCasePins();
     });
