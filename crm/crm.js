@@ -199,26 +199,29 @@
       });
     }
     var base = sb.from('customer_overview').select('id,kunden_nr,name,firma,plz,ort,faelle,offen,letzte_aktivitaet', { count: 'exact' }).order('letzte_aktivitaet', { ascending: false, nullsFirst: false }).limit(150);
-    if (state.filter === 'offen') base = base.gt('offen', 0);
     var finIds = Promise.resolve(null);
     if (q) {
       base = base.or(ilikeOr(['name', 'firma', 'plz', 'ort', 'telefon', 'email'], q));
       if (q.length >= 4) finIds = sb.from('vehicles').select('customer_id').ilike('fin', '*' + q.replace(/[,()*]/g, '') + '*').limit(50).then(function (r) { return (r.data || []).map(function (v) { return v.customer_id; }); });
     }
-    Promise.all([base, finIds]).then(function (r) {
+    // „Offen“ nach den Regeln der Seite „Fälle“ (nicht über die Spalte offen der Datenbank-Sicht)
+    var offenP = offeneFaelle();
+    if (state.filter === 'offen') { var basis = base; base = offenP.then(function (o) { var ids = Object.keys(o); return ids.length ? basis.in('id', ids) : { data: [], count: 0 }; }); }
+    Promise.all([base, finIds, offenP]).then(function (r) {
+      var OF = r[2];
       if (r[0].error) { list.innerHTML = '<div class="dash-error">' + esc(r[0].error.message) + '</div>'; return; }
       var gesamt = r[0].count, rows = r[0].data || [], extra = (r[1] || []).filter(function (id) { return !rows.some(function (x) { return x.id === id; }); });
+      if (state.filter === 'offen') extra = extra.filter(function (id) { return OF[id]; });
       var more = extra.length ? sb.from('customer_overview').select('id,kunden_nr,name,firma,plz,ort,faelle,offen,letzte_aktivitaet').in('id', extra) : Promise.resolve({ data: [] });
       return more.then(function (m) {
         rows = (m.data || []).concat(rows);
-        var ids = rows.map(function (k) { return k.id; }), offIds = rows.filter(function (k) { return k.offen; }).map(function (k) { return k.id; });
+        var ids = rows.map(function (k) { return k.id; });
         return Promise.all([
-          ids.length ? sb.from('vehicles').select('customer_id,modell').in('customer_id', ids).order('aktualisiert', { ascending: false }) : { data: [] },
-          offIds.length ? sb.from('cases').select('customer_id,angelegt,faellig').in('customer_id', offIds).eq('status', 'offen').eq('archiviert', false) : { data: [] }
+          ids.length ? sb.from('vehicles').select('customer_id,modell').in('customer_id', ids).order('aktualisiert', { ascending: false }) : { data: [] }
         ]).then(function (x) {
           var fz = {}, ue = {};
           (x[0].data || []).forEach(function (v) { if (v.modell && !fz[v.customer_id]) fz[v.customer_id] = v.modell; });
-          (x[1].data || []).forEach(function (c) { if (fallUeber(c)) ue[c.customer_id] = 1; });
+          rows.forEach(function (k) { var o = OF[k.id] || []; k.offen = o.length; if (o.some(fallUeber)) ue[k.id] = 1; });
           var n = Math.max(gesamt || 0, rows.length);
           if (lc) lc.textContent = nf(n) + (q ? ' Treffer' : (state.filter === 'offen' ? ' Kunden mit offenem Fall' : ' Kunden')) + (n > rows.length ? ' · die ' + rows.length + ' zuletzt aktiven' : ' · zuletzt aktiv zuerst');
           list.innerHTML = rows.map(function (k) {
@@ -234,6 +237,25 @@
     });
   }
 
+  // Wie auf der Seite „Fälle“ (index.html) und in crm_stats: offen = Karte mit PLZ im Titel, nicht archiviert,
+  // nicht als erledigt abgehakt und nicht in einer ausgeschlossenen Liste (Erledigt, Fertig, Storniert …)
+  var AUS_LISTE = /erledigt|fertig|storniert|gesperrt|keine\s*r(ü|ue)ckmeldung|keine\s*reaktion|kb\s*an\s*kd|abgelehnt|rechnung\s*schreiben/i;
+  function istOffen(c) {
+    return c.status === 'offen' && !c.archiviert && !c.faellig_erledigt && /\b\d{5}\b/.test(c.titel || '') && !AUS_LISTE.test(c.liste || '');
+  }
+  // Offene Fälle je Kunde (für Liste, Filter „Offen“ und Kennzeichnung), 2 Minuten zwischengespeichert
+  var offenCache = null;
+  function offeneFaelle() {
+    if (offenCache && Date.now() - offenCache.t < 120000) return offenCache.p;
+    var p = sb.from('cases').select('customer_id,titel,liste,status,archiviert,faellig,faellig_erledigt,angelegt').eq('status', 'offen').eq('archiviert', false).not('customer_id', 'is', null).limit(5000).then(function (r) {
+      if (r.error) throw r.error;
+      var m = {};
+      (r.data || []).forEach(function (c) { if (istOffen(c)) (m[c.customer_id] = m[c.customer_id] || []).push(c); });
+      return m;
+    }).catch(function () { offenCache = null; return {}; });
+    offenCache = { t: Date.now(), p: p };
+    return p;
+  }
   // Wie im Dashboard: überfällig = Fälligkeit überschritten oder seit 6+ Wochen im System
   function fallUeber(c) {
     var jetzt = Date.now();
@@ -270,7 +292,7 @@
     Promise.all([
       sb.from('customers').select('*').eq('id', id).single(),
       sb.from('vehicles').select('*').eq('customer_id', id).order('aktualisiert', { ascending: false }),
-      sb.from('cases').select('id,titel,liste,status,archiviert,angelegt,letzte_aktivitaet,faellig,url,partner_id,zuordnung,felder,customer_id,case_work(id,art,text,erledigt,datum,autor),case_parts(id,teil,menge,status,lf,re,umlagerung,satz,datum),crm_wiedervorlagen(case_id,aufgabe,faellig,wer)').eq('customer_id', id).order('angelegt', { ascending: false }),
+      sb.from('cases').select('id,titel,liste,status,archiviert,faellig_erledigt,angelegt,letzte_aktivitaet,faellig,url,partner_id,zuordnung,felder,customer_id,case_work(id,art,text,erledigt,datum,autor),case_parts(id,teil,menge,status,lf,re,umlagerung,satz,datum),crm_wiedervorlagen(case_id,aufgabe,faellig,wer)').eq('customer_id', id).order('angelegt', { ascending: false }),
       sb.from('crm_verlauf').select('*').eq('customer_id', id).order('erstellt', { ascending: false }).limit(300)
     ]).then(function (r) {
       if (state.sel !== id) return;
@@ -278,7 +300,7 @@
       var k = r[0].data, vs = fahrzeuge(r[1].data || []), cs = r[2].data || [], vl = r[3].data || [];
       state.cust = k;
       var name = k.name || k.firma || 'Ohne Namen';
-      var offene = cs.filter(function (c) { return c.status === 'offen' && !c.archiviert; });
+      var offene = cs.filter(istOffen);
       var akt = offene[0] || cs[0] || null;
       var seit = cs.length ? cs[cs.length - 1].angelegt : k.erstellt;
       var koms = [], checks = 0, teile = [];
