@@ -247,7 +247,7 @@
       box.innerHTML =
         '<div class="ak-top"><div><h2 class="ak-name">' + esc(name) + '</h2>' +
         '<div class="ak-meta">' + tags.map(esc).join(' · ') + '</div></div>' +
-        '<div class="ak-acts"><div class="qa-btns"><button type="button" class="qa-tel" data-qa="tel">Anrufen</button><button type="button" class="qa-wa" data-qa="wa">WhatsApp</button>' + (k.email ? '<a class="qa-mail" id="qa-mail-direkt" href="mailto:' + esc(encodeURIComponent(k.email).replace(/%40/g, '@')) + '">E-Mail</a><button type="button" class="qa-mail qa-vorlage" data-qa="mail" title="E-Mail mit Vorlage">Mit Vorlage</button>' : '<button type="button" class="qa-mail" data-qa="mail">E-Mail</button>') + '</div>' +
+        '<div class="ak-acts"><div class="qa-btns"><button type="button" class="qa-tel" data-qa="tel">Anrufen</button><button type="button" class="qa-wa" data-qa="wa" hidden>WhatsApp</button>' + (k.email ? '<a class="qa-mail" id="qa-mail-direkt" href="mailto:' + esc(encodeURIComponent(k.email).replace(/%40/g, '@')) + '">E-Mail</a><button type="button" class="qa-mail qa-vorlage" data-qa="mail" title="E-Mail mit Vorlage">Mit Vorlage</button>' : '<button type="button" class="qa-mail" data-qa="mail">E-Mail</button>') + '</div>' +
         '<button type="button" class="crm-btn2" id="crm-edit">Bearbeiten</button>' +
         (akt && akt.url ? '<a class="ak-btn" href="' + esc(akt.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') + '</div></div>' +
         (akt ? '<ol class="ak-steps" title="Status von: ' + esc(akt.titel) + '">' + STEPS.map(function (s, i) {
