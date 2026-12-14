@@ -2024,6 +2024,240 @@
   a.brand { cursor: pointer; text-decoration: none; border-radius: 8px; }
   a.brand:hover img { opacity: 0.85; }
   a.brand:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+
+  /* =====================================================================
+     Design 2026: clean & modern (Referenz „Einsatzleitstelle“).
+     Reine Optik – überschreibt nur Darstellung, keine Funktionen.
+     Bitte als letzten Block im <style> stehen lassen.
+     ===================================================================== */
+  :root {
+    --bg: #F5F6F8;
+    --surface-2: #F3F5F8;
+    --border: #E1E5EB;
+    --radius: 6px;
+    --font-display: 'Inter', system-ui, sans-serif;
+    --font-mono: 'Inter', system-ui, sans-serif;
+  }
+  .cv-kpi b, .cv-a, .cv-o, .dash-kpi-value, .tp-stats b, #plz-input, #cv-plz { font-variant-numeric: tabular-nums; }
+
+  /* Kopfleiste: Logo | Einsatzleitstelle links, Menü rechts */
+  header { padding: 0 28px; height: 60px; flex-wrap: nowrap; justify-content: flex-start; border-bottom: 0; }
+  .brand { position: static; transform: none; order: 0; gap: 0; }
+  .brand img { height: 28px; }
+  .brand-sep { width: 1px; height: 28px; background: rgba(255,255,255,0.35); margin: 0 18px 0 20px; }
+  .brand-title { color: #fff; font: 600 18px/1 var(--font-body); letter-spacing: 0.1px; }
+  #map-status { order: 1; margin-left: auto; color: rgba(255,255,255,0.55); font-size: 12px; }
+  .nav-menu-btn { order: 2; margin-left: 18px; background: none; border: 0; padding: 8px 4px 8px 10px; font: 500 15px var(--font-body); gap: 12px; }
+  .nav-menu-btn:hover { background: rgba(255,255,255,0.08); border: 0; }
+  .nav-burger { width: 20px; gap: 4px; }
+  .nav-burger span { height: 1.5px; }
+  body.nav-open .nav-burger span:nth-child(1) { transform: translateY(5.5px) rotate(45deg); }
+  body.nav-open .nav-burger span:nth-child(3) { transform: translateY(-5.5px) rotate(-45deg); }
+  @media (max-width: 600px) {
+    header { padding: 0 14px; height: 54px; }
+    .brand img { height: 22px; }
+    .brand-sep { margin: 0 10px 0 12px; height: 22px; }
+    .brand-title { font-size: 15px; }
+    .nav-menu-btn { margin-left: auto; padding: 8px 2px 8px 8px; }
+  }
+  @media (max-width: 480px) { .nav-current { display: none; } }
+  @media (max-width: 380px) { .brand-sep, .brand-title { display: none; } }
+
+  /* Menü kommt von rechts (dort sitzt der Knopf) */
+  .nav-drawer { left: auto; right: 0; width: 300px; transform: translateX(105%); box-shadow: -12px 0 32px -12px rgba(0,0,0,0.45); padding: 14px 12px; }
+  .nav-section-label { text-transform: none; letter-spacing: 0; font-size: 12px; color: rgba(255,255,255,0.5); }
+  .nav-item { border-radius: 6px; padding: 9px 10px; }
+  .nav-item.active { background: rgba(255,255,255,0.12); box-shadow: inset 3px 0 0 #fff; }
+  .nav-ico { background: none; width: 26px; height: 26px; color: rgba(255,255,255,0.85); }
+  .nav-item b { font: 600 14px var(--font-body); }
+
+  /* Ruhige Beschriftungen statt Großbuchstaben-Etiketten */
+  .console-label, .tp-section-label, .dash-eyebrow, .dash-kpi-label, .dash-field-label, .cv-kl,
+  .trello-board-name, .werkstatt-heading, .reassign-sub, .legend .title, .tp-results-title, .lock-field label, .lock-or,
+  .dash-table th, .dnr-table th, .tk-prio, header .sub, .ak-lab {
+    text-transform: none !important; letter-spacing: 0 !important; font-family: var(--font-body) !important;
+  }
+  .console-label, .tp-section-label, .dash-field-label { font-size: 13px; font-weight: 600; color: var(--text); }
+  .dash-table th, .dnr-table th { font-size: 12px; font-weight: 600; }
+  .lock-field label { font-size: 13px; font-weight: 600; color: var(--text); }
+
+  /* Eingabefelder & Knöpfe: schlicht, dünne Linie, kleiner Radius */
+  input[type=text], input[type=search], input[type=email], input[type=password], input[type=number], input[type=date], input[type=time], select, textarea {
+    border-radius: 6px;
+  }
+  .dash-btn, .set-btn, .crm-btn2, .cv-b, .cv-btns a, .tp-mini-btn, .dash-tr-btn { border-radius: 6px !important; }
+  .dash-panel, .set-card, .cv-det, .tp-saved, .dash-dialog, .tp-card { border-radius: 8px; }
+  .dash-panel { box-shadow: none; }
+
+  /* ---------- PLZ-Karte ---------- */
+  .console { padding: 18px 28px; }
+  #plz-input { background: var(--surface); border-radius: 6px; font-size: 20px; padding: 11px 40px 11px 16px; }
+  #plz-input:focus { box-shadow: 0 0 0 3px var(--accent-dim); }
+  #error-box { border-radius: 6px; }
+
+  /* ---------- Fälle ---------- */
+  #dashboard { background: var(--surface); }
+  #dashboard .dash-inner { padding: 0 0 32px; }
+  #dashboard .dash-head { margin: 0; padding: 14px 28px 12px; align-items: center; }
+  #dashboard .dash-eyebrow { display: none; }
+  #dashboard .dash-title { font-size: 20px; font-weight: 700; color: var(--navy); }
+  .dash-title .dash-updated { font-size: 12.5px; color: var(--text-muted); }
+  .cv-tabs { gap: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .cv-tabs button { border: 0; border-right: 1px solid var(--border); border-radius: 0; padding: 8px 14px; font-weight: 500; background: var(--surface); }
+  .cv-tabs button:last-child { border-right: 0; }
+  .cv-tabs button.on { background: var(--navy); color: #fff; }
+  .cv-refresh { border-radius: 6px; width: 36px; height: 36px; }
+
+  .cv-ctl { border: 0; border-radius: 0; margin: 0; background: var(--surface); }
+  .cv-ctl .cv-kpis { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 0 12px; }
+  .cv-ctl .cv-kpi { flex: 0 0 auto; padding: 16px 22px 15px; border-right: 0; align-items: center; gap: 12px; border-radius: 0 !important; position: relative; }
+  .cv-ctl .cv-kpi + .cv-kpi::before { content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: var(--border); }
+  .cv-ctl .cv-kpi .cv-kl { order: 1; font-size: 16px; font-weight: 500; color: var(--text); }
+  .cv-ctl .cv-kpi b { order: 2; font-size: 20px; font-weight: 700; color: var(--navy); }
+  .cv-ctl .cv-kpi.warn b { color: var(--danger); }
+  .cv-ctl .cv-kpi:hover { background: none; }
+  .cv-ctl .cv-kpi:hover .cv-kl { color: var(--navy); }
+  .cv-ctl .cv-kpi.on { background: none; box-shadow: inset 0 -3px 0 var(--navy); }
+  .cv-ctl .cv-kpi.on .cv-kl { font-weight: 700; color: var(--navy); }
+  .cv-ctl .cv-bar { padding: 14px 28px; gap: 12px; }
+  .cv-bar input, .cv-bar select { border-radius: 6px; min-height: 42px; font-size: 14.5px; padding: 9px 14px; }
+  .cv-ctl #cv-q { max-width: 520px; flex: 1 1 320px; padding-left: 40px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 13px 50%; }
+  .cv-ctl #cv-plz { width: 150px; }
+  #cv-rad { min-width: 110px; }
+  .cv-chip { border-radius: 6px; font-weight: 500; }
+  .cv-ctl .cv-chip { padding: 7px 10px; font-size: 13px; }
+  .cv-chip small { font-family: var(--font-body); }
+
+  /* Hinweisbalken „Keine Reaktion nach Erinnerung“: schmal, weiß, roter Rand */
+  .dash-noreact { margin: 0 28px 14px; border: 1px solid #E8A6A6; border-radius: 6px; }
+  .dash-noreact .dnr-head { background: #fff; padding: 11px 16px; gap: 12px; color: var(--danger); }
+  .dash-noreact .dnr-head b { color: var(--text); font: 500 14.5px var(--font-body); }
+  .dash-noreact .dnr-count { background: none; color: var(--danger); padding: 0; font: 700 14.5px var(--font-body); margin-left: -6px; }
+  .dash-noreact .dnr-hint { font-size: 13px; }
+  .dnr-toggle { border: 0; background: none; color: var(--navy); font: 600 14px var(--font-body); padding: 4px 0; }
+  .dnr-toggle::after { content: ' \2192'; }
+  .dnr-toggle:hover { text-decoration: underline; }
+
+  /* Karte + Liste bündig, dünne Trennlinie */
+  .cv-work { gap: 0; margin: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); height: calc(100vh - 258px); min-height: 520px; grid-template-columns: minmax(0, 1fr) clamp(360px, 30vw, 540px); }
+  .cv-mapc { border: 0; border-radius: 0; }
+  .cv-side { border: 0; border-left: 1px solid var(--border); border-radius: 0; }
+  .cv-sh { flex-wrap: wrap; padding: 20px 20px 12px; }
+  .cv-sh > div { flex: 1 1 100%; }
+  .cv-sh b { font: 700 19px/1.25 var(--font-body); color: var(--navy); }
+  .cv-sh span { font: 400 14px var(--font-body); color: var(--text-muted); }
+  .cv-sh select { flex: 1 1 100%; font-size: 14px; padding: 9px 12px; background: var(--surface); border-radius: 6px; }
+  .cv-list { padding: 0 12px 12px; }
+  .cv-row { grid-template-columns: 9px minmax(0, 1fr) 128px 84px; gap: 0 14px; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; align-items: center; }
+  .cv-row > i { margin-top: 0; }
+  .cv-row:hover { background: var(--surface-2); }
+  .cv-row.ue { background: none; box-shadow: none; }
+  .cv-row.ue .cv-n { color: var(--text); }
+  .cv-row.sel { background: #EAF1F8; border-color: var(--border); }
+  .cv-nb { min-width: 0; }
+  .cv-n { font-weight: 600; font-size: 14.5px; color: var(--text); }
+  .cv-o { font-size: 13.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-st { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; font-size: 13.5px; color: var(--text); min-width: 0; max-width: 150px; }
+  .cv-st > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .cv-ue { color: var(--danger); font-weight: 600; }
+  .cv-ue + .cv-li { font-size: 12px; color: var(--text-muted); }
+  .cv-st .cv-tag { background: none; padding: 0; border-radius: 0; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+  .cv-st .cv-tag.due { color: var(--danger); }
+  .cv-a { font: 400 13px var(--font-body); color: var(--text-muted); text-align: right; }
+  .cv-det { margin: 0 12px 10px; background: var(--surface); }
+  .cv-det h3 { font: 700 16px/1.3 var(--font-body); color: var(--navy); }
+
+  /* Kartenpunkte: Bündel dunkelblau, überfällig rot umrandet */
+  .cv-cl { font-family: var(--font-body); box-shadow: 0 1px 4px rgba(0,34,62,.3); }
+  .cv-cl span { font-family: var(--font-body); }
+  .cv-pin.ue { background: #fff !important; box-shadow: none; border: 2.5px solid var(--danger); }
+  .cv-legend { position: absolute; left: 16px; bottom: 16px; z-index: 500; display: flex; gap: 18px; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 9px 14px; font-size: 13px; color: var(--text); box-shadow: 0 1px 3px rgba(16,24,40,.06); pointer-events: none; }
+  .cv-legend span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .cv-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+  .cv-legend .lg-ue { border: 2px solid var(--danger); background: #fff; }
+  .cv-legend .lg-cl { background: var(--navy); width: 14px; height: 14px; }
+  .cv-legend .lg-p { background: conic-gradient(#7F77DD 0 25%, #1D9E75 0 50%, #D85A30 0 75%, #378ADD 0); width: 10px; height: 10px; }
+  @media (max-width: 760px) { .cv-legend { flex-wrap: wrap; gap: 6px 12px; left: 8px; right: 8px; bottom: 8px; font-size: 12px; } }
+
+  /* Tabelle / Auswertung im Fälle-Bereich mit Seitenrand */
+  #dashboard #dash-table-panel, #dashboard #am-dash-stats, #dashboard .dash-grid, #dashboard #dash-todo-panel { margin-left: 28px; margin-right: 28px; }
+  #dashboard.cv-tab-tabelle .cv-ctl, #dashboard.cv-tab-auswertung .dash-head { border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+  #dashboard.cv-tab-auswertung #am-dash-stats { padding-top: 4px; }
+
+  @media (max-width: 1100px) {
+    .cv-work { height: auto; grid-template-columns: minmax(0, 1fr); }
+    .cv-mapc { height: 60vh; }
+    .cv-list { max-height: 70vh; }
+    .cv-side { border-left: 0; border-top: 1px solid var(--border); }
+    .cv-ctl .cv-kpis { padding: 0; }
+    .cv-ctl .cv-kpi { flex: 1 1 auto; padding: 12px 14px; }
+  }
+  @media (max-width: 760px) {
+    #dashboard .dash-head { padding: 12px 14px; }
+    .cv-ctl .cv-bar { padding: 12px 14px; }
+    .cv-ctl .cv-kpi { flex: 1 1 45%; border-bottom: 1px solid var(--border); }
+    .cv-ctl .cv-kpi + .cv-kpi::before { display: none; }
+    .cv-ctl .cv-kpi .cv-kl { font-size: 14px; }
+    .dash-noreact { margin: 0 14px 12px; }
+    #dashboard #dash-table-panel, #dashboard #am-dash-stats { margin-left: 14px; margin-right: 14px; }
+    .cv-row { grid-template-columns: 9px minmax(0, 1fr) auto; }
+    .cv-st { grid-column: 2 / 4; grid-row: 2; flex-direction: row; flex-wrap: wrap; gap: 0 8px; max-width: none; }
+    .cv-a { grid-column: 3; grid-row: 1; }
+  }
+
+  /* ---------- Admin-Bereich ---------- */
+  .set-ico { display: none; }
+  .set-card, .set-card.set-ok, .set-card.set-warn, .set-card.set-err, .set-card.set-busy { border-left: 1px solid var(--border); border-radius: 8px; }
+  .set-card.set-err { border-color: #E8A6A6; }
+  .dash-eyebrow { display: none; }
+  .dash-title { font-size: 22px; color: var(--navy); }
+  #settings-page { background: var(--bg); }
+
+  /* ---------- Tourenplaner: klare Abschnitte ---------- */
+  body.view-tour #tour-planner-modal { flex-basis: 400px; width: 400px; }
+  body.view-tour .tp-card { padding: 20px 22px 24px; gap: 0; }
+  body.view-tour .tp-title { font: 700 20px var(--font-body); color: var(--navy); }
+  .tp-header { align-items: center; margin-bottom: 14px; }
+  .tp-hint { border-radius: 6px; }
+  .tp-saved { background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0 0 14px; margin: 0 0 16px; }
+  .tp-saved-filter { border-bottom: 1px solid var(--border); gap: 0; }
+  .tp-saved-filter button { flex: 0 0 auto; border: 0; border-radius: 0; padding: 6px 10px 8px; font-size: 13px; }
+  .tp-saved-filter button.active { background: none; border: 0; box-shadow: inset 0 -2px 0 var(--navy); color: var(--navy); }
+  .tp-saved-item { border-radius: 6px; padding: 9px 12px; }
+  .tp-saved-item.active { border-color: var(--navy); box-shadow: inset 3px 0 0 var(--navy); }
+  .tp-saved-list { max-height: 180px; }
+  .tp-sec { border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 16px; }
+  .tp-sec-stops { border-bottom: 0; margin-bottom: 4px; padding-bottom: 0; }
+  .tp-sec .tp-section-label { margin-bottom: 10px; font-size: 14px; color: var(--navy); }
+  .tp-sec-stops .tp-section-label { margin-bottom: 2px; }
+  .tp-sub { font-size: 12.5px; margin-bottom: 10px; }
+  .tp-meta { margin-bottom: 0; }
+  .tp-meta input, .tp-meta select, .tp-addr-row input, .tp-import-row select, .tp-stop-opts select, .tp-stop-opts input { background: var(--surface); border-radius: 6px; }
+  #tp-tour-name { font-size: 14px; }
+  .tp-meta-small { align-items: flex-end; }
+  .tp-fold { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; background: var(--surface); }
+  .tp-fold > summary { list-style: none; cursor: pointer; padding: 9px 12px; font-size: 13.5px; font-weight: 600; color: var(--text); display: flex; align-items: baseline; gap: 8px; }
+  .tp-fold > summary::-webkit-details-marker { display: none; }
+  .tp-fold > summary::before { content: ''; width: 6px; height: 6px; border-right: 1.5px solid var(--text-muted); border-bottom: 1.5px solid var(--text-muted); transform: rotate(-45deg); margin-right: 4px; position: relative; top: -1px; transition: transform .15s ease; flex: none; }
+  .tp-fold[open] > summary::before { transform: rotate(45deg); top: -3px; }
+  .tp-fold > summary small { font-weight: 400; font-size: 12px; color: var(--text-muted); }
+  .tp-fold > summary:hover { color: var(--navy); }
+  .tp-fold .tp-import { border: 0; margin: 0; padding: 0 12px 12px; }
+  .tp-fold .tp-partner-quick { padding: 0 12px 12px; margin: 0; gap: 6px; }
+  .tp-partner-chip { border-radius: 6px; background: var(--surface); padding: 5px 10px; font-weight: 500; }
+  .tp-addr-list { margin-top: 12px; }
+  .tp-add-btn { border-style: solid; border-radius: 6px; }
+  .tp-calc-btn { background: var(--navy); border-radius: 6px; padding: 12px; font-weight: 600; }
+  .tp-save-btn, .tp-del-btn { border-radius: 6px; }
+  .tp-stats { border-radius: 6px; background: none; border: 1px solid var(--border); }
+  .tp-stats b { font-family: var(--font-body); font-weight: 700; color: var(--navy); }
+  /* PLZ-Prüfung über dem Tourenplaner: eine schmale Zeile statt großem Block */
+  body.view-tour .console { padding: 10px 28px; }
+  body.view-tour .console-inner { display: flex; align-items: center; gap: 14px; max-width: none; flex-wrap: wrap; }
+  body.view-tour .console-label { margin: 0; }
+  body.view-tour #plz-input { font-size: 15px; letter-spacing: 3px; padding: 7px 36px 7px 12px; width: 160px; }
+  body.view-tour #werkstatt-progress { margin: 0; }
+  .tp-export-btn { border-radius: 6px !important; }
 </style>
 <link rel="stylesheet" href="crm/crm.css">
 </head>
@@ -2086,6 +2320,7 @@
       </button>
       <a class="brand" id="brand-home" href="#" title="Zur PLZ-Karte" aria-label="Alpha-Mobil – zur PLZ-Karte">
         <img src="https://www.alpha-mobil.com/bilder/intern/shoplogo/alpha-mobil_logo_white.png" alt="Alpha-Mobil" />
+        <span class="brand-sep" aria-hidden="true"></span><span class="brand-title">Einsatzleitstelle</span>
       </a>
       <button class="header-btn" id="dashboard-btn" type="button">📊 Dashboard</button>
       <button class="header-btn" id="view-toggle-btn" type="button">📍 Fallübersicht</button>
@@ -2181,9 +2416,9 @@
         </div>
         <div class="dash-noreact" id="dash-noreact" style="display:none"></div>
         <div class="cv-work" id="cv-karte">
-          <div class="cv-mapc"><div id="case-map"></div></div>
+          <div class="cv-mapc"><div id="case-map"></div><div class="cv-legend" aria-hidden="true"><span><i class="lg-ue"></i>&Uuml;berf&auml;llig</span><span><i class="lg-cl"></i>Mehrere F&auml;lle</span><span><i class="lg-p"></i>Einzelfall, Farbe = Partner</span></div></div>
           <aside class="cv-side">
-            <div class="cv-sh"><div><b>Im Kartenausschnitt</b><span id="cv-lc"></span></div>
+            <div class="cv-sh"><div><b>F&auml;lle im Kartenausschnitt</b><span id="cv-lc"></span></div>
               <select id="cv-sort" aria-label="Sortierung"><option value="alt">L&auml;ngste Ruhe zuerst</option><option value="neu">Neueste Aktivit&auml;t zuerst</option><option value="faellig">Nach F&auml;lligkeit</option><option value="plz">Nach PLZ</option></select></div>
             <div id="cv-det"></div>
             <div class="cv-list" id="cv-list"></div>
@@ -2409,17 +2644,17 @@
       <button type="button" class="nav-close" id="nav-close" aria-label="Menü schließen">&times;</button>
     </div>
     <div class="nav-section-label">Einsatzleitzentrale</div>
-    <button type="button" class="nav-item" data-nav="login" id="nav-login"><span class="nav-ico">🔑</span><span><b>Anmelden</b><small>Mit deiner E-Mail im CRM anmelden</small></span></button>
-    <button type="button" class="nav-item" data-nav="plz" data-recht="plz" hidden><span class="nav-ico">🗺️</span><span><b>PLZ-Karte</b><small>Partner &amp; Werkst&auml;tten finden</small></span></button>
-    <button type="button" class="nav-item" data-nav="dashboard" data-recht="dashboard" hidden><span class="nav-ico">📊</span><span><b>F&auml;lle</b><small>Kennzahlen, Karte und Tabelle</small></span></button>
-    <button type="button" class="nav-item" data-nav="customers" data-recht="customers" hidden><span class="nav-ico">👥</span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
-    <button type="button" class="nav-item" data-nav="wiedervorlagen" hidden><span class="nav-ico">⏰</span><span><b>Wiedervorlagen</b><small>Heute f&auml;llig und &uuml;berf&auml;llig</small></span></button>
-    <button type="button" class="nav-item" data-nav="kanban" hidden><span class="nav-ico">🗂️</span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
-    <button type="button" class="nav-item" data-nav="tour" data-recht="tour" hidden><span class="nav-ico">🚐</span><span><b>Tourenplaner</b><small>Route f&uuml;r mehrere Adressen</small></span></button>
+    <button type="button" class="nav-item" data-nav="login" id="nav-login"><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/></svg></span><span><b>Anmelden</b><small>Mit deiner E-Mail im CRM anmelden</small></span></button>
+    <button type="button" class="nav-item" data-nav="plz" data-recht="plz" hidden><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span><span><b>PLZ-Karte</b><small>Partner &amp; Werkst&auml;tten finden</small></span></button>
+    <button type="button" class="nav-item" data-nav="dashboard" data-recht="dashboard" hidden><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 16v-5M12 16V8M16 16v-3"/></svg></span><span><b>F&auml;lle</b><small>Kennzahlen, Karte und Tabelle</small></span></button>
+    <button type="button" class="nav-item" data-nav="customers" data-recht="customers" hidden><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.6 3.5 5.2"/></svg></span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
+    <button type="button" class="nav-item" data-nav="wiedervorlagen" hidden><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/></svg></span><span><b>Wiedervorlagen</b><small>Heute f&auml;llig und &uuml;berf&auml;llig</small></span></button>
+    <button type="button" class="nav-item" data-nav="kanban" hidden><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg></span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
+    <button type="button" class="nav-item" data-nav="tour" data-recht="tour" hidden><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg></span><span><b>Tourenplaner</b><small>Route f&uuml;r mehrere Adressen</small></span></button>
     <div class="nav-divider"></div>
-    <button type="button" class="nav-item" data-nav="settings" data-recht="admin" hidden><span class="nav-ico">🛡️</span><span><b>Admin-Bereich</b><small>Nutzer &amp; Rechte, Trello, PLZ, Verbindungen</small></span></button>
-    <button type="button" class="nav-item nav-refresh" id="nav-refresh-all" hidden><span class="nav-ico">&#8635;</span><span><b>Alles aktualisieren</b><small>Trello, E-Mails, To-dos, Werkst&auml;tten, PLZ</small></span></button>
-    <button type="button" class="nav-item" id="nav-logout"><span class="nav-ico">&#x21AA;</span><span><b>Abmelden</b><small>Startseite wieder anzeigen</small></span></button>
+    <button type="button" class="nav-item" data-nav="settings" data-recht="admin" hidden><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3z"/></svg></span><span><b>Admin-Bereich</b><small>Nutzer &amp; Rechte, Trello, PLZ, Verbindungen</small></span></button>
+    <button type="button" class="nav-item nav-refresh" id="nav-refresh-all" hidden><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></span><span><b>Alles aktualisieren</b><small>Trello, E-Mails, To-dos, Werkst&auml;tten, PLZ</small></span></button>
+    <button type="button" class="nav-item" id="nav-logout"><span class="nav-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4M5 12h11"/></svg></span><span><b>Abmelden</b><small>Startseite wieder anzeigen</small></span></button>
     <div class="nav-foot" id="nav-foot"></div>
   </nav>
 
@@ -2458,34 +2693,43 @@
         </div>
         <div class="tp-saved-list" id="tp-saved-list"></div>
       </div>
-      <div class="tp-import">
-        <div class="tp-section-label" style="margin-bottom:6px">Aus Trello &uuml;bernehmen &middot; Board Norderstedt</div>
-        <div class="tp-import-row">
-          <select id="tp-trello-list"><option value="">Trello wird geladen &hellip;</option></select>
-          <button type="button" class="tp-mini-btn" id="tp-trello-import">&Uuml;bernehmen</button>
-        </div>
-        <div class="tp-import-info" id="tp-import-info"></div>
-      </div>
-      <div class="tp-meta">
-        <input type="text" id="tp-tour-name" placeholder="Tourname, z. B. Kasparek Nord" maxlength="120" />
-        <div class="tp-meta-row">
-          <input type="date" id="tp-tour-date" />
-          <select id="tp-tour-driver"><option value="">Service-Partner: &ndash;</option></select>
-        </div>
-        <div class="tp-meta-row tp-meta-small">
-          <label>Start <input type="time" id="tp-start-time" value="08:00" /></label>
-          <label>Min. je Stopp <input type="number" id="tp-dauer" value="45" min="5" max="480" step="5" /></label>
-          <label class="tp-check"><input type="checkbox" id="tp-return" checked /> Zur&uuml;ck zum Start</label>
+      <div class="tp-sec">
+        <div class="tp-section-label">Tourdaten</div>
+        <div class="tp-meta">
+          <input type="text" id="tp-tour-name" placeholder="Tourname, z. B. Kasparek Nord" maxlength="120" />
+          <div class="tp-meta-row">
+            <input type="date" id="tp-tour-date" />
+            <select id="tp-tour-driver"><option value="">Service-Partner: &ndash;</option></select>
+          </div>
+          <div class="tp-meta-row tp-meta-small">
+            <label>Start <input type="time" id="tp-start-time" value="08:00" /></label>
+            <label>Min. je Stopp <input type="number" id="tp-dauer" value="45" min="5" max="480" step="5" /></label>
+            <label class="tp-check"><input type="checkbox" id="tp-return" checked /> Zur&uuml;ck zum Start</label>
+          </div>
         </div>
       </div>
-      <div class="tp-sub">Adressen eintragen &ndash; Reihenfolge und Uhrzeiten werden &uuml;ber das Stra&szlig;ennetz berechnet. Die erste Adresse (S) ist der Startpunkt. Je Stopp lassen sich Arbeitsdauer und Zeitfenster einstellen.</div>
-      <div class="tp-section-label">Partner-Adressen &middot; Klick f&uuml;gt die Adresse als Stopp hinzu (auch mehrfach)</div>
-      <div class="tp-partner-quick" id="tp-partner-quick"></div>
-      <div class="tp-section-label">Stopps</div>
+      <div class="tp-sec tp-sec-stops">
+        <div class="tp-section-label">Stopps</div>
+        <div class="tp-sub">Erste Adresse (S) ist der Start. Reihenfolge und Uhrzeiten werden berechnet.</div>
+        <details class="tp-fold">
+          <summary>Aus Trello &uuml;bernehmen <small>Board Norderstedt</small></summary>
+          <div class="tp-import">
+            <div class="tp-import-row">
+              <select id="tp-trello-list"><option value="">Trello wird geladen &hellip;</option></select>
+              <button type="button" class="tp-mini-btn" id="tp-trello-import">&Uuml;bernehmen</button>
+            </div>
+            <div class="tp-import-info" id="tp-import-info"></div>
+          </div>
+        </details>
+        <details class="tp-fold">
+          <summary>Partner-Adressen <small>Klick f&uuml;gt einen Stopp hinzu</small></summary>
+          <div class="tp-partner-quick" id="tp-partner-quick"></div>
+        </details>
       <div class="tp-addr-list" id="tp-addr-list"></div>
       <div class="tp-btn-row">
         <button class="tp-add-btn" id="tp-add-addr-btn" type="button">+ Adresse hinzuf&uuml;gen</button>
         <button class="tp-reset-btn" id="tp-reset-btn" type="button">&#8635; Zur&uuml;cksetzen</button>
+      </div>
       </div>
       <button class="tp-calc-btn" id="tp-calc-btn" type="button">Route berechnen</button>
       <div class="tp-save-row">
@@ -4632,9 +4876,16 @@
       cvEl('cv-list').innerHTML = fs.length ? fs.slice(0, 400).map(function(c) {
         var ue = isOverdue(c);
         var due = c.due ? '<span class="cv-tag' + (isDueOverdue(c) ? ' due' : '') + '">fällig ' + fmtDate(c.due) + '</span>' : '';
+        // Nur Darstellung: Kartentitel an der PLZ teilen (Name oben, PLZ/Ort darunter)
+        var teil = String(c.name || '').match(/^(.*?)[\s,;–-]*(\b\d{5}\b.*)$/);
+        var kopf = teil && teil[1] ? teil[1] : (c.name || '');
+        var unter = teil && teil[1] ? teil[2] : '';
+        var tage = daysSince(c.lastActivity);
+        var ruhe = tage === null ? '' : tage === 0 ? 'heute' : tage === 1 ? 'vor 1 Tag' : 'vor ' + tage + ' Tagen';
         return '<div class="cv-row' + (c.id === cv.sel ? ' sel' : '') + (ue ? ' ue' : '') + '" data-id="' + escapeAttrCase(c.id) + '" tabindex="0"><i style="background:' + casePartnerColor(casePartner(c)) + '"></i>' +
-          '<div class="cv-n">' + escapeAttrCase(c.name) + '</div><div class="cv-a">' + caseRuhe(c) + '</div>' +
-          '<div class="cv-m">' + (ue ? '<span class="cv-tag due">überfällig</span>' : '') + '<span class="cv-tag">' + escapeAttrCase(c.listName) + '</span>' + due + '</div></div>';
+          '<div class="cv-nb"><div class="cv-n">' + escapeAttrCase(kopf) + '</div>' + (unter ? '<div class="cv-o">' + escapeAttrCase(unter) + '</div>' : '') + '</div>' +
+          '<div class="cv-st">' + (ue ? '<span class="cv-ue">Überfällig</span>' : '') + '<span class="cv-li">' + escapeAttrCase(c.listName) + '</span>' + due + '</div>' +
+          '<div class="cv-a">' + ruhe + '</div></div>';
       }).join('') + (fs.length > 400 ? '<div class="cv-empty">Weitere ' + (fs.length - 400) + ' Fälle: Karte näher heranzoomen.</div>' : '')
         : '<div class="cv-empty">Keine Fälle in diesem Ausschnitt. Karte verschieben oder Filter lockern.</div>';
     }
