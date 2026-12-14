@@ -13,7 +13,7 @@
  * merkt von alldem nichts.
  */
 
-var CACHE_NAME = 'alpha-mobil-shell-v19';
+var CACHE_NAME = 'alpha-mobil-shell-v20';
 var APP_SHELL = [
   './index.html',
   './plz-coords.json',
@@ -62,6 +62,21 @@ self.addEventListener('fetch', function (event) {
 
   // Tourenplaner und Techniker-Ansicht immer frisch laden.
   if (url.pathname.indexOf('/touren/') !== -1 || /\/tour\.html$/.test(url.pathname)) return;
+
+  // Die Seite selbst zuerst vom Netz laden, damit neue Versionen sofort
+  // sichtbar sind; der Cache dient nur noch als Rückfall ohne Netz.
+  if (req.mode === 'navigate' || /\/(index\.html)?$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE_NAME).then(function (cache) { cache.put(req, copy); });
+        }
+        return res;
+      }).catch(function () { return caches.match(req).then(function (c) { return c || caches.match('./index.html'); }); })
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(req).then(function (cached) {
