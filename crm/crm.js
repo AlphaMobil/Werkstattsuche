@@ -457,7 +457,7 @@
     return '<div class="crm-case' + (c.status !== 'offen' ? ' done' : '') + '" data-case="' + esc(c.id) + '" role="button" tabindex="0"><div class="crm-case-top"><span>' + esc(c.titel) + '</span>' + stBadge(c) + '</div>' +
       '<div class="crm-case-meta">' + fmtD(c.angelegt) + ' · ' + esc(pName(c.partner_id)) + (c.url ? ' · <a class="crm-link" href="' + esc(c.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') + '</div>' +
       (w.length ? '<ul>' + w.slice(0, 6).map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + (w.length > 6 ? '<li>… ' + (w.length - 6) + ' weitere</li>' : '') + '</ul>' : '') +
-      koms.slice(0, 3).map(function (x) { return '<div class="crm-case-meta" style="margin-top:6px">💬 ' + fmtD(x.datum) + ': ' + esc(String(x.text).slice(0, 200)) + '</div>'; }).join('') +
+      koms.slice(0, 3).map(function (x) { return '<div class="crm-case-meta" style="margin-top:6px">' + fmtD(x.datum) + ': ' + esc(String(x.text).slice(0, 200)) + '</div>'; }).join('') +
       (koms.length > 3 ? '<div class="crm-case-meta">… ' + (koms.length - 3) + ' weitere Kommentare</div>' : '') + '</div>';
   }
 
@@ -488,7 +488,7 @@
         '<p style="margin:0 0 10px">' + stBadge(c) + ' <span class="crm-badge">' + esc(pName(c.partner_id)) + '</span> <span class="dash-meta">angelegt ' + fmtD(c.angelegt) + (c.faellig ? ' · fällig ' + fmtD(c.faellig) : '') + '</span></p>' +
         (WIEDERVORLAGEN_AN && (offen || wv) ? '<div class="wv-titel">Nächster Schritt</div><div id="crm-wv-case" style="margin-bottom:12px"></div>' : '') +
         (felder.length ? '<div class="crm-facts">' + felder.map(function (x) { return fact(x, f[x]); }).join('') + '</div>' : '') +
-        (checks.length ? '<div class="crm-sub">Checkliste</div><ul class="crm-work">' + checks.map(function (x) { return '<li>' + (x.erledigt ? '✅ ' : '⬜ ') + esc(x.text) + '</li>'; }).join('') + '</ul>' : '') +
+        (checks.length ? '<div class="crm-sub">Checkliste</div><ul class="crm-work">' + checks.map(function (x) { return '<li>' + '' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '') +
         ((c.case_parts || []).length ? '<div class="crm-sub">Ersatzteile</div>' + teileHTML(c.case_parts.slice().sort(function (a, b) { return (b.datum || '').localeCompare(a.datum || ''); }).map(function (t) { return { t: t, c: c }; }), true) : '') +
         (kom.length ? '<div class="crm-sub">Durchgeführte Arbeiten und Verlauf</div><ul class="crm-work">' + kom.map(function (x) { return '<li>' + esc(x.text) + '<small>' + esc(x.autor || '') + ' · ' + fmtD(x.datum) + '</small></li>'; }).join('') + '</ul>' : '') +
         '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Kartenbeschreibung</summary><div class="crm-desc">' + esc(c.beschreibung) + '</div></details>' +
