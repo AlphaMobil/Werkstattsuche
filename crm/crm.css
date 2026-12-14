@@ -153,3 +153,16 @@ aside > .ak-card + .ak-card { margin-top: 14px; }
 @media (max-width: 620px) { .am-grid { grid-template-columns: minmax(0, 1fr); } .am-w2, .am-w3 { grid-column: auto; } .am-row { grid-template-columns: minmax(0, 7em) minmax(0, 1fr) auto; } .ak-hs { display: none; } .ak-steps { grid-template-columns: repeat(5, minmax(56px, 1fr)); overflow-x: auto; } }
 .ak-parts-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
 .ak-parts-sum span { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--bg-soft, #f1f3f6); color: inherit; }
+
+/* Werkstätten */
+body.view-werkstaetten #crm-werkstaetten { display: block; }
+body.view-werkstaetten .console, body.view-werkstaetten #map-wrap, body.view-werkstaetten #error-box, body.view-werkstaetten #dashboard { display: none !important; }
+.cw-wrap { overflow-x: auto; margin: 0 -6px; }
+.cw-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cw-table th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--text-muted); padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; background: var(--surface); }
+.cw-table td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.cw-table td small { display: block; color: var(--text-muted); font-size: 12px; }
+.cw-table tbody tr { cursor: pointer; }
+.cw-table tbody tr:hover, .cw-table tbody tr:focus { background: var(--surface-2); outline: none; }
+.cw-table a { color: inherit; }
+.cw-nr { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

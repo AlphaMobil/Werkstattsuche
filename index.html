@@ -2035,26 +2035,8 @@
         <button id="settings-toggle-btn" type="button">⚙️ Einstellungen</button>
         <div id="settings-panel" style="display:none;">
           <button class="settings-link-btn" id="werkstatt-reset-btn" type="button">Fehlgeschlagene Eintr&auml;ge erneut laden</button>
-          <button class="settings-link-btn" id="werkstatt-update-toggle" type="button">Werkst&auml;tten-Liste aktualisieren</button>
-          <div id="werkstatt-dropzone" class="dropzone" style="display:none;">
-            <div class="dropzone-inner">
-              <div class="dropzone-icon">⇩</div>
-              <div class="dropzone-text">Excel-Datei hier ablegen oder klicken zum Ausw&auml;hlen</div>
-              <div class="dropzone-hint">Erwartet Spalten: Name, Telefon(e), Stra&szlig;e, PLZ, Ort &mdash; ohne Kopfzeile</div>
-            </div>
-            <input type="file" id="werkstatt-file-input" accept=".xlsx,.xls" style="display:none;" />
-
-            <div class="source-divider">oder automatisch von einer URL laden (z.&nbsp;B. aus JTL-Sync)</div>
-            <div class="source-row">
-              <input type="text" id="werkstatt-source-url" placeholder="https://..." />
-              <button id="werkstatt-source-save" type="button">Speichern</button>
-            </div>
-            <div class="source-row" id="werkstatt-source-active" style="display:none;">
-              <span id="werkstatt-source-label"></span>
-              <button id="werkstatt-source-refresh" type="button">Jetzt aktualisieren</button>
-              <button id="werkstatt-source-remove" type="button">Entfernen</button>
-            </div>
-          </div>
+          <button class="settings-link-btn" id="werkstatt-crm-btn" type="button">Werkst&auml;tten im CRM bearbeiten</button>
+          <button class="settings-link-btn" id="werkstatt-reload-btn" type="button">Werkst&auml;tten neu laden</button>
           <div id="werkstatt-update-status"></div>
           <button class="settings-link-btn" id="trello-toggle" type="button">Trello-Zugang f&uuml;r Boards (Lesen) &auml;ndern</button>
           <div id="trello-panel" class="trello-panel" style="display:none;">
@@ -2289,6 +2271,7 @@
     <!-- CRM: Kundenkonten aus Trello-Karten und Kanban für interne Arbeiten (crm/crm.js, Daten in Supabase) -->
     <section id="crm-customers" class="crm-view"></section>
     <section id="crm-kanban" class="crm-view"></section>
+    <section id="crm-werkstaetten" class="crm-view"></section>
 
     <!-- Einstellungsseite: Übersicht aller Verbindungen -->
     <section id="settings-page">
@@ -2357,10 +2340,11 @@
     <button type="button" class="nav-item" data-nav="dashboard"><span class="nav-ico">📊</span><span><b>Dashboard</b><small>Offene Karten, E-Mails, To-dos</small></span></button>
     <button type="button" class="nav-item" data-nav="customers"><span class="nav-ico">👥</span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
     <button type="button" class="nav-item" data-nav="kanban"><span class="nav-ico">🗂️</span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
+    <button type="button" class="nav-item" data-nav="werkstaetten"><span class="nav-ico">🔧</span><span><b>Werkst&auml;tten</b><small>Servicepartner anlegen &amp; bearbeiten</small></span></button>
     <button type="button" class="nav-item" data-nav="cases"><span class="nav-ico">📍</span><span><b>Fall&uuml;bersicht</b><small>Alle F&auml;lle auf der Karte</small></span></button>
     <button type="button" class="nav-item" data-nav="tour"><span class="nav-ico">🚐</span><span><b>Tourenplaner</b><small>Route f&uuml;r mehrere Adressen</small></span></button>
     <div class="nav-divider"></div>
-    <button type="button" class="nav-item" data-nav="settings"><span class="nav-ico">⚙️</span><span><b>Einstellungen</b><small>Werkst&auml;tten, Trello, PLZ-Zuordnung</small></span></button>
+    <button type="button" class="nav-item" data-nav="settings"><span class="nav-ico">⚙️</span><span><b>Einstellungen</b><small>Trello, PLZ-Zuordnung, Verbindungen</small></span></button>
     <button type="button" class="nav-item nav-refresh" id="nav-refresh-all"><span class="nav-ico">&#8635;</span><span><b>Alles aktualisieren</b><small>Trello, E-Mails, To-dos, Werkst&auml;tten, PLZ</small></span></button>
     <button type="button" class="nav-item" id="nav-logout"><span class="nav-ico">&#x21AA;</span><span><b>Abmelden</b><small>Startseite wieder anzeigen</small></span></button>
     <div class="nav-foot" id="nav-foot"></div>
@@ -2448,21 +2432,16 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <!-- Microsoft-Anmeldung (für die Outlook-/Microsoft-365-Anbindung im Dashboard) -->
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <!-- CRM: Supabase (Kundenkonten, Kanban) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="crm/config.js"></script>
 <script src="crm/crm.js"></script>
 <script>
-  // Keine Kundendaten im Quelltext: Die Werkstattliste lädt das Team-Skript nach der Anmeldung.
-  var werkstaettenDefault = [];
-
+  // Keine Kundendaten im Quelltext und keine Kopie im Browser: Die Werkstätten kommen nach der
+  // CRM-Anmeldung aus Supabase (Tabelle werkstaetten, gepflegt im CRM unter „Werkstätten“).
   var WERKSTATT_LIST_KEY = 'werkstaettenListeV1';
-  var werkstaetten = werkstaettenDefault;
-  try {
-    var storedList = JSON.parse(localStorage.getItem(WERKSTATT_LIST_KEY) || 'null');
-    if (Array.isArray(storedList) && storedList.length > 0) werkstaetten = storedList;
-  } catch (e) {}
+  var werkstaetten = [];
+  try { localStorage.removeItem(WERKSTATT_LIST_KEY); } catch (e) {} // alte Kopie aus der Google-Tabelle entfernen
 
   /* ---------- Anmeldung (Startseite) ----------
      Benutzername = Name aus dem Team (TEAM_MEMBERS, Vorname reicht), Passwort = Team-Passwort.
@@ -2876,19 +2855,8 @@
 
     loadPlzGeoJson();
     setTimeout(function() {
-      var srcUrl = getSourceUrl();
-      if (srcUrl) {
-        loadFromSourceUrl(srcUrl, true).then(function(ok) {
-          // Kennt das Team-Skript die Werkstätten noch nicht, auf die bisherige Quelle ausweichen
-          if (!ok && srcUrl !== DEFAULT_WERKSTATT_SOURCE_URL && DEFAULT_WERKSTATT_SOURCE_URL && !isCustomSourceUrl()) {
-            return loadFromSourceUrl(DEFAULT_WERKSTATT_SOURCE_URL, true);
-          }
-        }).then(function() {
-          startWerkstattGeocoding();
-        });
-      } else {
-        startWerkstattGeocoding();
-      }
+      // Werkstätten nur aus dem CRM (Supabase); ohne CRM-Anmeldung erscheint ein Hinweis
+      loadFromSourceUrl('', true);
     }, 600);
   }
 
@@ -3417,94 +3385,15 @@
     });
   }
 
-  /* ---------- Excel upload for Werkstätten list ---------- */
-  var updateToggle = document.getElementById('werkstatt-update-toggle');
-  var dropzone = document.getElementById('werkstatt-dropzone');
-  var fileInput = document.getElementById('werkstatt-file-input');
+  /* ---------- Werkstätten aus Supabase (CRM) ----------
+     Früher: Excel-Upload bzw. Google-Tabelle über das Team-Skript. Jetzt gibt es genau eine Quelle:
+     die Tabelle „werkstaetten“ in Supabase. Lesen nur nach CRM-Anmeldung (Row Level Security),
+     gepflegt wird im CRM unter „Werkstätten“. */
   var updateStatusEl = document.getElementById('werkstatt-update-status');
-
-  if (updateToggle && dropzone) {
-    updateToggle.addEventListener('click', function() {
-      dropzone.style.display = dropzone.style.display === 'none' ? 'block' : 'none';
-    });
-    dropzone.querySelector('.dropzone-inner').addEventListener('click', function() {
-      fileInput.click();
-    });
-    dropzone.addEventListener('dragover', function(e) {
-      e.preventDefault();
-      dropzone.classList.add('dragover');
-    });
-    dropzone.addEventListener('dragleave', function() {
-      dropzone.classList.remove('dragover');
-    });
-    dropzone.addEventListener('drop', function(e) {
-      e.preventDefault();
-      dropzone.classList.remove('dragover');
-      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        handleWerkstattFile(e.dataTransfer.files[0]);
-      }
-    });
-    fileInput.addEventListener('change', function() {
-      if (fileInput.files && fileInput.files.length > 0) {
-        handleWerkstattFile(fileInput.files[0]);
-      }
-    });
-  }
-
-  /* ---------- Remote URL data source (Google Sheet Web-App) ---------- */
-  var WERKSTATT_SOURCE_KEY = 'werkstattSourceUrl';
-  // Voreingestellte Quelle für alle - einzelne Personen können das Feld im
-  // Admin-Panel trotzdem mit einer eigenen URL überschreiben (z.B. zum
-  // Testen), siehe setSourceUrl/isCustomSourceUrl.
-  // Leer: Die Werkstätten kommen aus dem Team-Skript (?type=werkstaetten, mit Anmeldung).
-  // Die frühere öffentliche Quelle lieferte Kundendaten ohne Zugangsprüfung und ist entfernt.
-  var DEFAULT_WERKSTATT_SOURCE_URL = '';
-  var sourceUrlInput = document.getElementById('werkstatt-source-url');
-  var sourceSaveBtn = document.getElementById('werkstatt-source-save');
-  var sourceActiveRow = document.getElementById('werkstatt-source-active');
-  var sourceLabel = document.getElementById('werkstatt-source-label');
-  var sourceRefreshBtn = document.getElementById('werkstatt-source-refresh');
-  var sourceRemoveBtn = document.getElementById('werkstatt-source-remove');
-
-  // Standard: die Werkstattliste kommt aus derselben Google-Tabelle wie To-dos und Touren
-  // (Blatt mit den Werkstätten, Standorte vom Skript bereits ermittelt).
-  function teamSheetWerkstattUrl() {
-    var u = (typeof getTodoUrl === 'function') ? getTodoUrl() : '';
-    return u ? u + (u.indexOf('?') === -1 ? '?' : '&') + 'type=werkstaetten' : '';
-  }
-  function getSourceUrl() {
-    try {
-      var custom = localStorage.getItem(WERKSTATT_SOURCE_KEY);
-      if (custom) return custom;
-    } catch (e) {}
-    return teamSheetWerkstattUrl() || DEFAULT_WERKSTATT_SOURCE_URL || '';
-  }
-
-  function isCustomSourceUrl() {
-    try { return !!localStorage.getItem(WERKSTATT_SOURCE_KEY); } catch (e) { return false; }
-  }
-
-  function setSourceUrl(url) {
-    try {
-      if (url) localStorage.setItem(WERKSTATT_SOURCE_KEY, url);
-      else localStorage.removeItem(WERKSTATT_SOURCE_KEY);
-    } catch (e) {}
-  }
-
-  function refreshSourceUI() {
-    var url = getSourceUrl();
-    if (url) {
-      sourceActiveRow.style.display = 'flex';
-      sourceUrlInput.parentElement.style.display = 'none';
-      sourceLabel.textContent = url + (isCustomSourceUrl() ? ' (eigene URL)' : ' (voreingestellt)');
-      sourceLabel.title = url;
-      sourceRemoveBtn.style.display = isCustomSourceUrl() ? 'inline-block' : 'none';
-    } else {
-      sourceActiveRow.style.display = 'none';
-      sourceUrlInput.parentElement.style.display = 'flex';
-      sourceUrlInput.value = '';
-    }
-  }
+  var werkstattNeedsLogin = false;
+  // Für Einstellungsseite/„Alles aktualisieren“: Quelle ist immer Supabase
+  function getSourceUrl() { return 'supabase:werkstaetten'; }
+  function isCustomSourceUrl() { return false; }
 
   function validateWerkstattRecords(data) {
     if (data && !Array.isArray(data) && Array.isArray(data.werkstaetten)) data = data.werkstaetten;
@@ -3561,75 +3450,67 @@
     return n;
   }
 
+  function setWerkstattStatus(cls, text) {
+    if (!updateStatusEl) return;
+    updateStatusEl.className = cls || '';
+    updateStatusEl.textContent = text || '';
+  }
+
+  // Zeigt unter der PLZ-Suche einen Hinweis, wenn die Werkstätten wegen fehlender CRM-Anmeldung fehlen
+  function showWerkstattLoginHint() {
+    if (!progressEl) return;
+    progressEl.style.opacity = '1';
+    progressEl.innerHTML = 'Werkstätten kommen aus dem CRM. <button type="button" class="dash-link-btn" id="werkstatt-crm-login">Im CRM anmelden</button>, dann erscheinen sie hier.';
+    var b = document.getElementById('werkstatt-crm-login');
+    if (b) b.onclick = function() { if (window.switchToCrmView) window.switchToCrmView('werkstaetten'); };
+  }
+
+  // url wird nicht mehr gebraucht (Name bleibt, weil Einstellungsseite und „Alles aktualisieren“ ihn aufrufen)
   function loadFromSourceUrl(url, silent) {
-    if (!silent) {
-      updateStatusEl.className = '';
-      updateStatusEl.textContent = 'Datenquelle wird abgerufen…';
+    if (!silent) setWerkstattStatus('', 'Werkstätten werden geladen…');
+    if (!window.AMCRM || !window.AMCRM.loadWerkstaetten) {
+      setWerkstattStatus('err', 'CRM-Anbindung fehlt (crm/crm.js).');
+      return Promise.resolve(false);
     }
-    return fetch(url, { cache: 'no-store' })
-      .then(function(res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      })
-      .then(function(data) {
-        var records = validateWerkstattRecords(data);
-        if (!records) {
-          updateStatusEl.className = 'err';
-          updateStatusEl.textContent = 'Die Datenquelle liefert kein gültiges Werkstätten-Format.';
-          return false;
-        }
-        var changed = JSON.stringify(records) !== JSON.stringify(werkstaetten);
-        werkstaetten = records;
-        try { localStorage.setItem(WERKSTATT_LIST_KEY, JSON.stringify(records)); } catch (e) {}
-
-        if (changed) {
-          werkstattCoords = {};
-          try { localStorage.removeItem(WERKSTATT_CACHE_KEY); } catch (e) {}
-        }
-        applyServerWerkstattCoords();
-        updateWerkstattProgress();
-        startWerkstattGeocoding();
-
-        if (!silent) {
-          updateStatusEl.className = 'ok';
-          updateStatusEl.textContent = records.length + ' Werkstätten von der Datenquelle geladen' + (changed ? ', Standorte werden aktualisiert…' : ' (keine Änderung).');
-        }
-        return true;
-      })
-      .catch(function(err) {
-        console.error(err);
-        if (!silent) {
-          updateStatusEl.className = 'err';
-          updateStatusEl.textContent = 'Datenquelle konnte nicht geladen werden (CORS oder Netzwerkfehler).';
-        }
+    return window.AMCRM.loadWerkstaetten().then(function(data) {
+      if (data === null) {
+        werkstattNeedsLogin = true;
+        werkstaetten = []; werkstattCoords = {};
+        showWerkstattLoginHint();
+        if (!silent) setWerkstattStatus('err', 'Bitte im CRM anmelden, dann werden die Werkstätten geladen.');
         return false;
-      });
+      }
+      werkstattNeedsLogin = false;
+      var records = validateWerkstattRecords(data) || [];
+      var changed = JSON.stringify(records) !== JSON.stringify(werkstaetten);
+      werkstaetten = records;
+      if (changed) {
+        werkstattCoords = {};
+        try { localStorage.removeItem(WERKSTATT_CACHE_KEY); } catch (e) {}
+      }
+      applyServerWerkstattCoords();
+      updateWerkstattProgress();
+      startWerkstattGeocoding();
+      if (!silent) setWerkstattStatus('ok', records.length + ' Werkstätten aus dem CRM geladen' + (changed ? '.' : ' (keine Änderung).'));
+      return true;
+    }).catch(function(err) {
+      console.error(err);
+      if (!silent) setWerkstattStatus('err', 'Werkstätten konnten nicht geladen werden: ' + (err.message || err));
+      return false;
+    });
   }
 
-  if (sourceSaveBtn) {
-    sourceSaveBtn.addEventListener('click', function() {
-      var url = sourceUrlInput.value.trim();
-      if (!url) return;
-      setSourceUrl(url);
-      refreshSourceUI();
-      loadFromSourceUrl(url, false);
-    });
-  }
-  if (sourceRefreshBtn) {
-    sourceRefreshBtn.addEventListener('click', function() {
-      var url = getSourceUrl();
-      if (url) loadFromSourceUrl(url, false);
-    });
-  }
-  if (sourceRemoveBtn) {
-    sourceRemoveBtn.addEventListener('click', function() {
-      setSourceUrl('');
-      refreshSourceUI();
-      updateStatusEl.className = '';
-      updateStatusEl.textContent = 'Automatische Datenquelle entfernt.';
-    });
-  }
-  refreshSourceUI();
+  // CRM-Anmeldung/-Abmeldung und Änderungen im CRM: Werkstattsuche sofort aktualisieren
+  window.onCrmAuth = function(ev) {
+    if (ev === 'SIGNED_OUT') { werkstaetten = []; werkstattCoords = {}; try { localStorage.removeItem(WERKSTATT_CACHE_KEY); } catch (e) {} showWerkstattLoginHint(); return; }
+    if (map) loadFromSourceUrl('', true);
+  };
+  window.onWerkstaettenGeaendert = function() { if (map) loadFromSourceUrl('', true); };
+
+  var werkstattCrmBtn = document.getElementById('werkstatt-crm-btn');
+  if (werkstattCrmBtn) werkstattCrmBtn.addEventListener('click', function() { if (window.switchToCrmView) window.switchToCrmView('werkstaetten'); });
+  var werkstattReloadBtn = document.getElementById('werkstatt-reload-btn');
+  if (werkstattReloadBtn) werkstattReloadBtn.addEventListener('click', function() { loadFromSourceUrl('', false); });
 
   /* ---------- Trello integration ---------- */
   var TRELLO_CONFIG_KEY = 'trelloConfigV1';
@@ -4088,67 +3969,6 @@
     return String(val).trim();
   }
 
-  function parseWerkstattWorkbook(workbook) {
-    var sheetName = workbook.SheetNames[0];
-    var sheet = workbook.Sheets[sheetName];
-    var rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
-
-    if (rows.length > 0) {
-      var firstPlz = rows[0][4];
-      var looksLikeHeader = firstPlz !== undefined && firstPlz !== '' && isNaN(parseInt(firstPlz, 10));
-      if (looksLikeHeader) rows = rows.slice(1);
-    }
-
-    var records = [];
-    rows.forEach(function(row) {
-      var name = row[0] !== undefined ? String(row[0]).trim() : '';
-      if (!name) return;
-      var phone = '';
-      if (row[1] !== undefined && String(row[1]).trim() !== '') phone = String(row[1]).trim();
-      else if (row[2] !== undefined && String(row[2]).trim() !== '') phone = String(row[2]).trim();
-      var street = row[3] !== undefined ? String(row[3]).trim() : '';
-      var plz = padPlz(row[4]);
-      var city = row[5] !== undefined ? String(row[5]).trim() : '';
-      var label = row[6] !== undefined ? String(row[6]).trim() : '';
-      records.push({ name: name, phone: phone, street: street, plz: plz, city: city, label: label });
-    });
-    return records;
-  }
-
-  function handleWerkstattFile(file) {
-    updateStatusEl.className = '';
-    updateStatusEl.textContent = 'Datei wird gelesen…';
-    var reader = new FileReader();
-    reader.onload = function(e) {
-      try {
-        var data = new Uint8Array(e.target.result);
-        var workbook = XLSX.read(data, { type: 'array' });
-        var records = parseWerkstattWorkbook(workbook);
-        if (records.length === 0) {
-          updateStatusEl.className = 'err';
-          updateStatusEl.textContent = 'Keine gültigen Werkstätten-Zeilen in der Datei gefunden.';
-          return;
-        }
-        werkstaetten = records;
-        try {
-          localStorage.setItem(WERKSTATT_LIST_KEY, JSON.stringify(records));
-        } catch (err) {}
-        werkstattCoords = {};
-        try { localStorage.removeItem(WERKSTATT_CACHE_KEY); } catch (err) {}
-
-        updateStatusEl.className = 'ok';
-        updateStatusEl.textContent = records.length + ' Werkstätten geladen. Standorte werden im Hintergrund neu ermittelt…';
-        dropzone.style.display = 'none';
-        updateWerkstattProgress();
-        startWerkstattGeocoding();
-      } catch (err) {
-        console.error(err);
-        updateStatusEl.className = 'err';
-        updateStatusEl.textContent = 'Die Datei konnte nicht gelesen werden. Bitte als .xlsx erneut versuchen.';
-      }
-    };
-    reader.readAsArrayBuffer(file);
-  }
 
   function makePinIcon(color) {
     var svg =
@@ -4263,6 +4083,10 @@
   function renderNearestWerkstaetten(customerCoord) {
     var resultEl = document.getElementById('werkstatt-overlay');
     if (!resultEl) return;
+    if (werkstattNeedsLogin) {
+      resultEl.innerHTML = '<div class="overlay-card"><div class="oc-sub">Die Werkst&auml;tten kommen aus dem CRM. <button type="button" class="dash-link-btn" onclick="window.switchToCrmView &amp;&amp; window.switchToCrmView(\'werkstaetten\')">Im CRM anmelden</button>, dann hier erneut suchen.</div></div>';
+      return;
+    }
     var done = werkstattCoordCount();
     if (done < werkstaetten.length) {
       resultEl.innerHTML = '<div class="overlay-card"><div class="oc-sub">Werkst&auml;tten-Index wird noch aufgebaut (' + done + ' / ' + werkstaetten.length + '). Bitte kurz warten und erneut pr&uuml;fen.</div></div>';
@@ -5701,7 +5525,7 @@
   window.switchToCrmView = switchToCrmView;
 
   function leaveSettingsView() {
-    document.body.classList.remove('view-settings', 'view-customers', 'view-kanban');
+    document.body.classList.remove('view-settings', 'view-customers', 'view-kanban', 'view-werkstaetten');
     if (document.body.classList.contains('view-tour')) {
       document.body.classList.remove('view-tour');
       setTimeout(function() { if (map) map.invalidateSize(); }, 50);
@@ -5715,7 +5539,7 @@
 
   function switchToSettingsView() {
     currentView = 'settings';
-    document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour', 'view-customers', 'view-kanban');
+    document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour', 'view-customers', 'view-kanban', 'view-werkstaetten');
     document.body.classList.add('view-settings');
     caseSearchPanel.style.display = 'none';
     caseLegend.style.display = 'none';
@@ -5854,18 +5678,20 @@
     var src = getSourceUrl();
     items.push({
       key: 'werkstatt', icon: '🔧', title: 'Werkstätten-Daten',
-      state: wFail > 0 ? 'warn' : (wDone >= wTotal ? 'ok' : 'warn'),
-      label: wDone >= wTotal ? (wFail > 0 ? wFail + ' nicht geortet' : 'Vollständig') : 'Wird aufgebaut',
+      state: werkstattNeedsLogin ? 'err' : (wFail > 0 ? 'warn' : (wTotal && wDone >= wTotal ? 'ok' : 'warn')),
+      label: werkstattNeedsLogin ? 'CRM-Anmeldung fehlt' : (wDone >= wTotal ? (wFail > 0 ? wFail + ' nicht geortet' : 'Vollständig') : 'Wird aufgebaut'),
       rows: [
-        ['Quelle', src ? (isCustomSourceUrl() ? 'eigene URL' : 'Google Sheet (voreingestellt)') : 'Excel-Import / eingebaute Liste'],
+        ['Quelle', 'CRM (Supabase), gepflegt unter „Werkstätten“'],
         ['Werkstätten', String(wTotal)],
         ['Auf der Karte geortet', Math.max(0, wDone - wFail) + ' von ' + wTotal + (wDone < wTotal ? ' (läuft noch …)' : '')]
       ],
-      actions: (src ? [{ id: 'werkstatt-refresh', label: 'Liste neu laden' }] : []).concat([{ id: 'open-werkstatt-cfg', label: 'Excel hochladen / Quelle ändern', subtle: true }]).concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
-      test: src ? function() {
-        return fetch(src, { cache: 'no-store' }).then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-          .then(function(d) { return 'Erreichbar, ' + (Array.isArray(d) ? d.length : 0) + ' Werkstätten in der Quelle.'; });
-      } : null
+      actions: [{ id: 'werkstatt-refresh', label: 'Liste neu laden' }, { id: 'open-werkstatt-cfg', label: 'Im CRM bearbeiten', subtle: true }].concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
+      test: function() {
+        return window.AMCRM.loadWerkstaetten().then(function(d) {
+          if (d === null) throw new Error('Nicht im CRM angemeldet');
+          return 'Erreichbar, ' + d.length + ' Werkstätten im CRM.';
+        });
+      }
     });
 
     items.push({
@@ -5957,7 +5783,7 @@
     else if (id === 'plz-refresh') runSettingsTest('plz-sheet');
     else if (id === 'open-trello-cfg') openAdvanced('trello-toggle', 'trello-panel');
     else if (id === 'open-plz-cfg') openAdvanced('shared-sheet-toggle', 'shared-sheet-panel');
-    else if (id === 'open-werkstatt-cfg') openAdvanced('werkstatt-update-toggle', 'werkstatt-dropzone');
+    else if (id === 'open-werkstatt-cfg') switchToCrmView('werkstaetten');
     else if (id === 'ms-connect') {
       if (!msConfigured()) return;
       var box = (document.getElementById('set-ms-mailbox').value || '').trim();
@@ -6101,7 +5927,7 @@
       else if (target === 'dashboard') switchToDashboardView();
       else if (target === 'cases') switchToCasesView();
       else if (target === 'tour') switchToTourView();
-      else if (target === 'customers' || target === 'kanban') switchToCrmView(target);
+      else if (target === 'customers' || target === 'kanban' || target === 'werkstaetten') switchToCrmView(target);
       else if (target === 'settings') switchToSettingsView();
     });
   });
