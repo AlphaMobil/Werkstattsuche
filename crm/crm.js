@@ -729,9 +729,27 @@
     return window.geocodeAddressText(adr).then(function (c) { return c ? { lat: c.lat, lon: c.lon, geo_adresse: adr } : null; }).catch(function () { return null; });
   }
 
+  // Nur die Werkstatt-Verwaltung darf die Seite nutzen; die Datenbank erlaubt Schreiben ebenfalls nur ihr
+  // (supabase/migrations/008_werkstaetten_nur_admin.sql). Lesen für die Werkstattsuche bleibt für alle im Team.
+  var WERKSTATT_ADMINS = ['nn@alpha-mobil.com'];
+  function istWerkstattAdmin() {
+    var c = client(); if (!c) return Promise.resolve(false);
+    return c.auth.getSession().then(function (r) {
+      var mail = r.data && r.data.session && r.data.session.user && r.data.session.user.email;
+      return !!mail && WERKSTATT_ADMINS.indexOf(String(mail).toLowerCase()) >= 0;
+    });
+  }
   function renderWerkstaetten() {
     current = 'werkstaetten';
     needLogin('crm-werkstaetten', 'Werkstätten', 'CRM').then(function (ok) {
+      if (!ok) return false;
+      return istWerkstattAdmin().then(function (admin) {
+        if (admin) return true;
+        shell('crm-werkstaetten', 'Werkstätten', 'CRM', '<div class="dash-panel crm-login"><div class="dash-panel-title">Kein Zugriff</div><p class="dash-hint">Die Werkstätten-Verwaltung ist nur für die Werkstatt-Verwaltung freigeschaltet. Die Werkstattsuche auf der PLZ-Karte kannst du wie gewohnt nutzen.</p></div>');
+        userLine('crm-werkstaetten');
+        return false;
+      });
+    }).then(function (ok) {
       if (!ok) return;
       shell('crm-werkstaetten', 'Werkstätten', 'CRM',
         '<p class="dash-hint">Das Servicepartner-Netz für die Werkstattsuche auf der PLZ-Karte. Änderungen gelten sofort für alle. Beim Speichern wird der Standort aus der Adresse ermittelt.</p>' +
@@ -897,6 +915,7 @@
     show: function (which) { if (which === 'kanban') renderKanban(); else if (which === 'werkstaetten') renderWerkstaetten(); else renderCustomers(); },
     // Werkstattsuche (PLZ-Karte): Werkstätten nur noch aus Supabase, null = nicht angemeldet
     loadWerkstaetten: loadWerkstaettenFuerSuche,
+    istWerkstattAdmin: istWerkstattAdmin,
     parseWerkstattZeile: parseZeile,
     renderStats: renderDashStats,
     // Aus dem Dashboard: Kundenkonto zu einer Trello-Karte öffnen

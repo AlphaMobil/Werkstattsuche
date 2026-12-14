@@ -2035,7 +2035,7 @@
         <button id="settings-toggle-btn" type="button">⚙️ Einstellungen</button>
         <div id="settings-panel" style="display:none;">
           <button class="settings-link-btn" id="werkstatt-reset-btn" type="button">Fehlgeschlagene Eintr&auml;ge erneut laden</button>
-          <button class="settings-link-btn" id="werkstatt-crm-btn" type="button">Werkst&auml;tten im CRM bearbeiten</button>
+          <button class="settings-link-btn" id="werkstatt-crm-btn" type="button" style="display:none">Werkst&auml;tten im CRM bearbeiten</button>
           <button class="settings-link-btn" id="werkstatt-reload-btn" type="button">Werkst&auml;tten neu laden</button>
           <div id="werkstatt-update-status"></div>
           <button class="settings-link-btn" id="trello-toggle" type="button">Trello-Zugang f&uuml;r Boards (Lesen) &auml;ndern</button>
@@ -2340,7 +2340,7 @@
     <button type="button" class="nav-item" data-nav="dashboard"><span class="nav-ico">📊</span><span><b>Dashboard</b><small>Offene Karten, E-Mails, To-dos</small></span></button>
     <button type="button" class="nav-item" data-nav="customers"><span class="nav-ico">👥</span><span><b>Kunden</b><small>Kundenkonten mit allen F&auml;llen</small></span></button>
     <button type="button" class="nav-item" data-nav="kanban"><span class="nav-ico">🗂️</span><span><b>Interne Arbeiten</b><small>Kanban f&uuml;rs Team</small></span></button>
-    <button type="button" class="nav-item" data-nav="werkstaetten"><span class="nav-ico">🔧</span><span><b>Werkst&auml;tten</b><small>Servicepartner anlegen &amp; bearbeiten</small></span></button>
+    <button type="button" class="nav-item" data-nav="werkstaetten" id="nav-werkstaetten" style="display:none"><span class="nav-ico">🔧</span><span><b>Werkst&auml;tten</b><small>Servicepartner anlegen &amp; bearbeiten</small></span></button>
     <button type="button" class="nav-item" data-nav="cases"><span class="nav-ico">📍</span><span><b>Fall&uuml;bersicht</b><small>Alle F&auml;lle auf der Karte</small></span></button>
     <button type="button" class="nav-item" data-nav="tour"><span class="nav-ico">🚐</span><span><b>Tourenplaner</b><small>Route f&uuml;r mehrere Adressen</small></span></button>
     <div class="nav-divider"></div>
@@ -3501,7 +3501,16 @@
   }
 
   // CRM-Anmeldung/-Abmeldung und Änderungen im CRM: Werkstattsuche sofort aktualisieren
+  // Menüpunkt „Werkstätten“ nur für die Werkstatt-Verwaltung zeigen
+  function updateWerkstattAdminUI() {
+    if (!window.AMCRM || !window.AMCRM.istWerkstattAdmin) return;
+    window.AMCRM.istWerkstattAdmin().then(function(admin) {
+      ['nav-werkstaetten', 'werkstatt-crm-btn'].forEach(function(id) { var el = document.getElementById(id); if (el) el.style.display = admin ? '' : 'none'; });
+    });
+  }
+  updateWerkstattAdminUI();
   window.onCrmAuth = function(ev) {
+    updateWerkstattAdminUI();
     if (ev === 'SIGNED_OUT') { werkstaetten = []; werkstattCoords = {}; try { localStorage.removeItem(WERKSTATT_CACHE_KEY); } catch (e) {} showWerkstattLoginHint(); return; }
     if (map) loadFromSourceUrl('', true);
   };
@@ -5685,7 +5694,7 @@
         ['Werkstätten', String(wTotal)],
         ['Auf der Karte geortet', Math.max(0, wDone - wFail) + ' von ' + wTotal + (wDone < wTotal ? ' (läuft noch …)' : '')]
       ],
-      actions: [{ id: 'werkstatt-refresh', label: 'Liste neu laden' }, { id: 'open-werkstatt-cfg', label: 'Im CRM bearbeiten', subtle: true }].concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
+      actions: [{ id: 'werkstatt-refresh', label: 'Liste neu laden' }].concat(document.getElementById('nav-werkstaetten') && document.getElementById('nav-werkstaetten').style.display !== 'none' ? [{ id: 'open-werkstatt-cfg', label: 'Im CRM bearbeiten', subtle: true }] : []).concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
       test: function() {
         return window.AMCRM.loadWerkstaetten().then(function(d) {
           if (d === null) throw new Error('Nicht im CRM angemeldet');
