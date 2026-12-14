@@ -2356,6 +2356,7 @@
     <section id="crm-kanban" class="crm-view"></section>
     <section id="crm-wiedervorlagen" class="crm-view"></section>
     <section id="crm-werkstaetten" class="crm-view"></section>
+    <section id="crm-rechte" class="crm-view"></section>
 
     <!-- Einstellungsseite: Übersicht aller Verbindungen -->
     <section id="settings-page">
@@ -2372,9 +2373,6 @@
           </div>
         </div>
         <!-- Nutzer & Rechte pro E-Mail (crm/crm.js renderRechte, Tabelle crm_rechte) -->
-        <!-- Apps im Admin-Bereich: Kachel öffnet die Unterseite (z. B. Werkstätten, crm/crm.js renderWerkstaetten) -->
-        <div id="admin-apps" class="admin-apps"></div>
-        <div id="admin-rechte" style="margin-bottom:16px"></div>
         <div id="set-cards" class="set-cards"></div>
 
         <div class="dash-panel set-advanced">
@@ -4800,7 +4798,7 @@
   window.switchToCrmView = switchToCrmView;
 
   function leaveSettingsView() {
-    document.body.classList.remove('view-settings', 'view-customers', 'view-kanban', 'view-werkstaetten', 'view-wiedervorlagen');
+    document.body.classList.remove('view-settings', 'view-customers', 'view-kanban', 'view-werkstaetten', 'view-rechte', 'view-wiedervorlagen');
     if (document.body.classList.contains('view-tour')) {
       document.body.classList.remove('view-tour');
       if (window.AMTOUR) window.AMTOUR.close();
@@ -4820,20 +4818,17 @@
     currentView = 'werkstaetten'; updateNavActive();
     var nav = document.querySelector('#nav-drawer [data-nav="settings"]'); if (nav) nav.classList.add('active');
   }
-  window.zurueckZumAdmin = function() { if (darfAnsicht('settings')) switchToSettingsView(); };
-  // Kacheln der Apps im Admin-Bereich
-  function renderAdminApps() {
-    var el = document.getElementById('admin-apps'); if (!el) return;
-    var apps = [];
-    if (darfAnsicht('werkstaetten')) apps.push({ id: 'werkstaetten', ico: '🔧', titel: 'Werkstätten', text: 'Servicepartner anlegen & bearbeiten', zahl: werkstaetten && werkstaetten.length ? werkstaetten.length.toLocaleString('de-DE') + ' Werkstätten' : '' });
-    el.innerHTML = apps.length ? '<div class="dash-panel-title" style="margin:0 0 8px">Apps</div><div class="admin-app-grid">' + apps.map(function(a) {
-      return '<button type="button" class="admin-app" data-app="' + a.id + '"><span class="admin-app-ico">' + a.ico + '</span><span><b>' + escHtml(a.titel) + '</b><small>' + escHtml(a.text) + '</small>' + (a.zahl ? '<em>' + escHtml(a.zahl) + '</em>' : '') + '</span></button>';
-    }).join('') + '</div>' : '';
-    el.onclick = function(e) { var b = e.target.closest('[data-app]'); if (b && b.getAttribute('data-app') === 'werkstaetten') openWerkstattVerwaltung(); };
+  function openRechteVerwaltung() {
+    if (!darfAnsicht('settings')) return;
+    switchToCrmView('rechte');
+    currentView = 'rechte'; updateNavActive();
+    var nav = document.querySelector('#nav-drawer [data-nav="settings"]'); if (nav) nav.classList.add('active');
   }
+  var rechteInfo = null;
+  window.zurueckZumAdmin = function() { if (darfAnsicht('settings')) switchToSettingsView(); };
   function switchToSettingsView() {
     currentView = 'settings';
-    document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour', 'view-customers', 'view-kanban', 'view-werkstaetten', 'view-wiedervorlagen');
+    document.body.classList.remove('view-cases', 'view-dashboard', 'view-tour', 'view-customers', 'view-kanban', 'view-werkstaetten', 'view-rechte', 'view-wiedervorlagen');
     document.body.classList.add('view-settings');
     var panel = document.getElementById('settings-panel');
     if (panel) {
@@ -4842,8 +4837,8 @@
       panel.style.display = 'block';
     }
     renderSettingsPage();
-    if (window.AMCRM && window.AMCRM.renderRechte) window.AMCRM.renderRechte('admin-rechte');
-    renderAdminApps();
+    // Kurzinfo für die Kachel „Nutzer & Rechte“
+    if (window.AMCRM && window.AMCRM.rechteInfo) window.AMCRM.rechteInfo().then(function(x) { rechteInfo = x; renderSettingsPage(); }).catch(function() {});
     updateNavActive();
     document.getElementById('settings-page').scrollTop = 0;
   }
@@ -4861,6 +4856,18 @@
     var wDone = werkstattCoordCount(), wFail = werkstattFailedCount(), wTotal = werkstaetten.length;
     var coordsCount = staticPlzCoords ? Object.keys(staticPlzCoords).length : 0;
     var items = [];
+
+    if (darfAnsicht('settings')) items.push({
+      key: 'rechte', icon: '👥', title: 'Nutzer & Rechte',
+      state: rechteInfo ? 'ok' : 'warn', label: rechteInfo ? rechteInfo.nutzer + ' Nutzer' : 'Wird geladen …',
+      rows: rechteInfo ? [
+        ['Nutzer mit Zugang', String(rechteInfo.nutzer)],
+        ['Eigene Rechte', String(rechteInfo.eigene)],
+        ['Admins', rechteInfo.admins.join(', ') || '–'],
+        ['Standard', rechteInfo.standard.join(', ') || 'nichts']
+      ] : [['Rechte', 'pro E-Mail, welche Menüpunkte sichtbar sind']],
+      actions: [{ id: 'open-rechte', label: 'Rechte bearbeiten', primary: true }]
+    });
 
     items.push({
       key: 'trello-read', icon: '🗂️', title: 'Trello – Boards lesen',
@@ -4912,7 +4919,7 @@
       mailRows = [['Dienst', 'Outlook / Microsoft 365'], ['Microsoft-App', msConfigured() ? 'freigeschaltet' : 'noch nicht registriert – Admin muss die App einmalig bei Microsoft anlegen (outlook-einrichtung.md)']];
     }
     if (provider && mailError) mailRows.push(['Meldung', mailError]);
-    items.push({
+    if (false) items.push({ // E-Mail-Postfach ausgeblendet (Nick 14.12.: wird nicht benötigt)
       key: 'mail', icon: '✉️', title: 'E-Mail-Postfach',
       state: mailState, label: mailLabel, rows: mailRows,
       actions: provider ? [{ id: 'mail-dashboard', label: 'Im Dashboard öffnen' }, { id: 'mail-disconnect', label: 'Trennen', subtle: true }] : [],
@@ -4975,11 +4982,11 @@
       state: werkstattNeedsLogin ? 'err' : (wFail > 0 ? 'warn' : (wTotal && wDone >= wTotal ? 'ok' : 'warn')),
       label: werkstattNeedsLogin ? 'CRM-Anmeldung fehlt' : (wDone >= wTotal ? (wFail > 0 ? wFail + ' nicht geortet' : 'Vollständig') : 'Wird aufgebaut'),
       rows: [
-        ['Quelle', 'CRM (Supabase), gepflegt unter „Werkstätten“'],
+        ['Quelle', 'CRM (Supabase)'],
         ['Werkstätten', String(wTotal)],
         ['Auf der Karte geortet', Math.max(0, wDone - wFail) + ' von ' + wTotal + (wDone < wTotal ? ' (läuft noch …)' : '')]
       ],
-      actions: [{ id: 'werkstatt-refresh', label: 'Liste neu laden' }].concat(darfAnsicht('werkstaetten') && darfAnsicht('settings') ? [{ id: 'open-werkstatt-cfg', label: 'Im Admin-Bereich bearbeiten', subtle: true }] : []).concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
+      actions: (darfAnsicht('werkstaetten') ? [{ id: 'open-werkstatt-cfg', label: 'Werkstätten öffnen', primary: true }] : []).concat([{ id: 'werkstatt-refresh', label: 'Liste neu laden' }]).concat(wFail ? [{ id: 'werkstatt-retry', label: 'Nicht georteten erneut versuchen', subtle: true }] : []),
       test: function() {
         return window.AMCRM.loadWerkstaetten().then(function(d) {
           if (d === null) throw new Error('Nicht im CRM angemeldet');
@@ -5078,6 +5085,7 @@
     else if (id === 'open-trello-cfg') openAdvanced('trello-toggle', 'trello-panel');
     else if (id === 'open-plz-cfg') openAdvanced('shared-sheet-toggle', 'shared-sheet-panel');
     else if (id === 'open-werkstatt-cfg') openWerkstattVerwaltung();
+    else if (id === 'open-rechte') openRechteVerwaltung();
     else if (id === 'ms-connect') {
       if (!msConfigured()) return;
       var box = (document.getElementById('set-ms-mailbox').value || '').trim();
