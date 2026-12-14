@@ -610,11 +610,10 @@
     var sn = S.monate.reduce(function (a, m) { return a + m.neu; }, 0), sa = S.monate.reduce(function (a, m) { return a + m.abgeschlossen; }, 0);
     var lmax = S.listen.length ? S.listen[0].n : 1;
     var q = sn ? sa / sn : 0;
-    return '<div class="am-strip am-card">' +
+    return '<div class="am-strip am-card" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
       stat('Neue Fälle, letzte 30 Tage', nf(neu30) + '<small>Ø ' + nf(Math.round(neu30 / 30 * 7)) + ' pro Woche</small>') +
       stat('Abschlussquote, letzte 12 Monate', (q * 100).toFixed(1).replace('.', ',') + ' %<small>' + nf(sa) + ' von ' + nf(sn) + '</small>') +
-      stat('Offene Fälle', nf(S.status.offen) + '<small>' + nf(S.alter.alt) + ' davon älter als 3 Monate</small>') +
-      stat('Überfällig', nf(S.ueberfaellig) + '<small>Fälligkeit überschritten oder 6+ Wochen im System · ' + nf(S.ohne_bewegung) + ' seit 7+ Tagen ohne Bewegung</small>', S.ueberfaellig ? 'warn' : '') +
+      stat('Älter als 3 Monate', nf(S.alter.alt) + '<small>von ' + nf(S.status.offen) + ' offenen Fällen</small>', S.alter.alt ? 'warn' : '') +
       '</div><div class="am-grid">' +
       card('am-w3', 'Fälle je Monat', 'neu angelegt und davon abgeschlossen', fig('am-f-mon', function (s) { columns(s, mon, [COL.blue, BL]); }) + legend([['Neu', COL.blue], ['Davon abgeschlossen', BL]])) +
       card('', 'Neue Fälle je Board', 'letzte 30 Tage', '<table class="am-tab">' + S.partner.slice().sort(function (a, b) { return b.neu30 - a.neu30; }).map(function (p) {

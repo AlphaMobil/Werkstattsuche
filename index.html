@@ -1069,7 +1069,7 @@
   .cv-plzwrap { position: relative; }
   #cv-plz { width: 140px; font-family: var(--font-mono); padding-right: 30px; }
   #cv-plz-x { display: none; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--danger); color: #fff; cursor: pointer; align-items: center; justify-content: center; font-size: 13px; }
-  .cv-tabs { display: flex; gap: 6px; margin-left: auto; }
+  .cv-tabs { display: flex; gap: 6px; }
   .cv-tabs button, .cv-chip { border: 1px solid var(--border); background: var(--surface); border-radius: 20px; padding: 7px 14px; font: 600 12.5px/1.2 var(--font-body); color: var(--text); cursor: pointer; }
   .cv-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .cv-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -1078,7 +1078,34 @@
   .cv-chip small { font: 500 11.5px var(--font-mono); color: var(--text-muted); }
   .cv-chip.off { opacity: .45; }
   .cv-chip.off i { background: var(--text-dim) !important; }
-  #dashboard.cv-tab-tabelle #cv-karte, #dashboard.cv-tab-karte #dash-table-panel { display: none; }
+  #dashboard.cv-tab-tabelle #cv-karte, #dashboard.cv-tab-karte #dash-table-panel,
+  #dashboard.cv-tab-auswertung .cv-ctl, #dashboard.cv-tab-auswertung #cv-karte, #dashboard.cv-tab-auswertung #dash-table-panel,
+  #dashboard.cv-tab-karte #am-dash-stats, #dashboard.cv-tab-tabelle #am-dash-stats { display: none; }
+  .dash-title .dash-updated { font-weight: 500; margin-left: 10px; vertical-align: middle; }
+  .cv-refresh { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--accent); font-size: 17px; cursor: pointer; flex: none; }
+  .cv-refresh:hover { border-color: var(--accent); }
+  .cv-ctl { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; }
+  .cv-ctl .cv-kpis { display: flex; gap: 0; margin: 0; border-bottom: 1px solid var(--border); }
+  .cv-ctl .cv-kpi { flex: 1; border: 0; border-right: 1px solid var(--border); border-radius: 0; padding: 12px 18px; flex-direction: row; align-items: baseline; gap: 10px; background: none; }
+  .cv-ctl .cv-kpi:first-child { border-radius: 12px 0 0 0; }
+  .cv-ctl .cv-kpi:last-child { border-right: 0; border-radius: 0 12px 0 0; }
+  .cv-ctl .cv-kpi b { font-size: 26px; order: 1; }
+  .cv-ctl .cv-kpi .cv-kl { order: 2; margin: 0; }
+  .cv-ctl .cv-kpi small { display: none; }
+  .cv-ctl .cv-kpi:hover { background: var(--surface-2); border-color: var(--border); }
+  .cv-ctl .cv-kpi.on { background: var(--accent-dim); box-shadow: inset 0 -2px 0 var(--accent); border-color: var(--border); }
+  .cv-ctl .cv-bar { padding: 10px 12px; margin: 0; }
+  .cv-ctl #cv-q { max-width: 340px; }
+  .cv-ctl #cv-plz { width: 120px; }
+  .cv-sep { width: 1px; height: 26px; background: var(--border); margin: 0 4px; }
+  .cv-ctl .cv-chips { margin: 0; gap: 4px; }
+  .cv-ctl .cv-chip { padding: 5px 10px; font-size: 12px; }
+  .dash-noreact .dnr-head { background: #FEF6F5; color: var(--text); padding: 10px 14px; }
+  .dash-noreact .dnr-head b { color: var(--danger); font: 600 13.5px var(--font-body); }
+  .dash-noreact .dnr-count { background: var(--danger); color: #fff; }
+  .dash-noreact .dnr-hint { margin-left: 0; color: var(--text-muted); }
+  .dnr-toggle { margin-left: auto; border: 1px solid #f1c4c4; background: #fff; color: var(--danger); border-radius: 8px; padding: 6px 12px; font: 600 12.5px var(--font-body); cursor: pointer; }
+  .dash-noreact:not(.open) .dnr-table { display: none; }
   .cv-work { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 420px); gap: 14px; height: calc(100vh - 340px); min-height: 520px; margin-bottom: 14px; }
   .cv-mapc { position: relative; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; min-height: 380px; }
   #case-map { position: absolute; inset: 0; background: #E7EAEF; }
@@ -1128,7 +1155,9 @@
     .cv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .cv-kpi b { font-size: 26px; }
     .cv-kpi small { display: none; }
-    .cv-tabs { margin-left: 0; }
+    .cv-ctl .cv-kpis { flex-wrap: wrap; }
+    .cv-ctl .cv-kpi { flex: 1 1 45%; border-bottom: 1px solid var(--border); border-radius: 0 !important; }
+    .cv-sep { display: none; }
   }
 
   .legend {
@@ -1941,7 +1970,7 @@
   @media (max-width: 760px) {
     html, body { overflow-x: hidden; max-width: 100%; }
     #dashboard { overflow-x: hidden; }
-    #dashboard * { max-width: 100%; }
+    #dashboard *:not(.leaflet-marker-icon):not(.leaflet-marker-icon *):not(.leaflet-tile) { max-width: 100%; }
     .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .dash-grid { grid-template-columns: minmax(0, 1fr); }
     .dash-tickets { grid-template-columns: minmax(0, 1fr); }
@@ -2124,22 +2153,25 @@
         <div class="dash-head">
           <div>
             <div class="dash-eyebrow">Team-&Uuml;bersicht</div>
-            <h2 class="dash-title">F&auml;lle</h2>
+            <h2 class="dash-title">F&auml;lle <span id="dash-updated" class="dash-updated"></span></h2>
           </div>
           <div class="dash-head-right">
-            <span id="dash-updated" class="dash-updated"></span>
-            <button id="dash-refresh-btn" class="dash-btn" type="button">&#8635; Aktualisieren</button>
+            <div class="cv-tabs" id="cv-tabs"><button type="button" data-v="karte">Karte</button><button type="button" data-v="tabelle">Tabelle</button><button type="button" data-v="auswertung">Auswertung</button></div>
+            <button id="dash-refresh-btn" class="cv-refresh" type="button" title="Aktualisieren" aria-label="Aktualisieren">&#8635;</button>
           </div>
         </div>
 
+        <div class="cv-ctl">
         <div class="cv-kpis" id="cv-kpis"></div>
         <div class="cv-bar">
           <input type="search" id="cv-q" placeholder="Suche: Name, PLZ, Board, Liste, Person" aria-label="F&auml;lle durchsuchen" autocomplete="off" />
           <div class="cv-plzwrap"><input type="text" id="cv-plz" placeholder="PLZ-Umkreis" maxlength="5" inputmode="numeric" aria-label="PLZ f&uuml;r Umkreissuche" /><button type="button" id="cv-plz-x" aria-label="Umkreis zur&uuml;cksetzen">&times;</button></div>
           <select id="cv-rad" aria-label="Umkreis"><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option></select>
-          <div class="cv-tabs" id="cv-tabs"><button type="button" data-v="karte">Karte</button><button type="button" data-v="tabelle">Tabelle</button></div>
+          <span class="cv-sep"></span>
+          <div class="cv-chips" id="cv-chips"></div>
         </div>
-        <div class="cv-chips" id="cv-chips"></div>
+        </div>
+        <div class="dash-noreact" id="dash-noreact" style="display:none"></div>
         <div class="cv-work" id="cv-karte">
           <div class="cv-mapc"><div id="case-map"></div></div>
           <aside class="cv-side">
@@ -2234,8 +2266,6 @@
           </div>
           <div id="dash-todo-list" class="dash-todo-list"></div>
         </div>
-
-        <div class="dash-noreact" id="dash-noreact" style="display:none"></div>
 
         <div class="dash-panel" id="dash-table-panel">
           <div class="dash-panel-title">
@@ -4487,7 +4517,7 @@
   var CASE_AUS_KEY = 'fu_partner_aus', CASE_TAB_KEY = 'fu_ansicht';
   var cv = { kpi: null, sel: null, aus: {}, tab: 'karte' };
   try { cv.aus = JSON.parse(localStorage.getItem(CASE_AUS_KEY) || '{}') || {}; } catch (e) {}
-  try { if (localStorage.getItem(CASE_TAB_KEY) === 'tabelle') cv.tab = 'tabelle'; } catch (e) {}
+  try { var gm = localStorage.getItem(CASE_TAB_KEY); if (gm === 'tabelle' || gm === 'auswertung') cv.tab = gm; } catch (e) {}
   var cvEl = function(id) { return document.getElementById(id); };
 
   function escapeAttrCase(str) {
@@ -4535,7 +4565,7 @@
       return '<button type="button" class="cv-chip' + (cv.aus[p] ? ' off' : '') + '" data-p="' + escapeAttrCase(p) + '" title="Ein- oder ausblenden"><i style="background:' + casePartnerColor(p) + '"></i>' + escapeAttrCase(p) + ' <small>' + n[p] + '</small></button>';
     }).join('');
     document.querySelectorAll('#cv-tabs button').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-v') === cv.tab); });
-    if (dashEl) { dashEl.classList.toggle('cv-tab-karte', cv.tab === 'karte'); dashEl.classList.toggle('cv-tab-tabelle', cv.tab === 'tabelle'); }
+    if (dashEl) ['karte', 'tabelle', 'auswertung'].forEach(function(v) { dashEl.classList.toggle('cv-tab-' + v, cv.tab === v); });
   }
 
   // Bündelung nach Bildschirmraster: nahe Fälle werden zu einem Kreis mit Zahl,
@@ -4638,7 +4668,7 @@
         if (!cv.gepasst) { cv.gepasst = true; caseMap.fitBounds(CASE_DE_BOUNDS); }
         renderCaseMap();
       }, 30);
-    } else renderDashTable();
+    } else if (cv.tab === 'tabelle') renderDashTable();
   }
 
   function initCaseMapIfNeeded() {
@@ -4676,7 +4706,7 @@
       try { localStorage.setItem(CASE_TAB_KEY, cv.tab); } catch (e2) {}
       renderCasePins();
     });
-    var nurInhalt = function() { if (cv.tab === 'karte') { if (caseMap) renderCaseMap(); } else renderDashTable(); };
+    var nurInhalt = function() { if (cv.tab === 'karte') { if (caseMap) renderCaseMap(); } else if (cv.tab === 'tabelle') renderDashTable(); };
     cvEl('cv-q').addEventListener('input', nurInhalt);
     cvEl('cv-sort').addEventListener('change', function() { if (caseMap) renderCaseList(); });
     var umkreis = function() {
@@ -5363,9 +5393,11 @@
       .catch(function() {})
       .then(function() { noReactionLoading = false; if (currentView === 'dashboard') renderNoReactionPanel(); });
   }
+  var noReactOpen = false;
   function renderNoReactionPanel() {
     var el = document.getElementById('dash-noreact');
     if (!el) return;
+    el.classList.toggle('open', noReactOpen);
     var open = {};
     (trelloOpenCards || []).forEach(function(c) { open[c.id] = c; });
     var rows = noReaction.map(function(r) {
@@ -5381,7 +5413,7 @@
     el.innerHTML =
       '<div class="dnr-head"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18h.01"></path></svg>' +
         '<b>Keine Reaktion nach Erinnerung</b><span class="dnr-count">' + rows.length + '</span>' +
-        '<span class="dnr-hint">Erinnert – seitdem keine Aktivität. Bitte Kunden kontaktieren.</span></div>' +
+        '<span class="dnr-hint">Erinnert, seitdem keine Aktivität. Bitte Kunden kontaktieren.</span><button type="button" class="dnr-toggle" id="dnr-toggle">' + (noReactOpen ? 'Ausblenden' : 'Anzeigen') + '</button></div>' +
       '<table class="dnr-table"><thead><tr><th>Karte</th><th>Liste</th><th>Partner</th><th>Erinnert am</th><th>Ohne Aktivität</th><th></th></tr></thead><tbody>' +
       rows.map(function(x) {
         var partner = partnerLabelForCard(x.c);
@@ -5393,6 +5425,7 @@
           '<td data-l="Ohne Aktivität" class="dnr-days">' + (x.days != null ? x.days + ' Tage' : '–') + '</td>' +
           '<td><div class="dnr-actions">' + todoAddBtnHtml('card', x.c.id, x.c.name, x.c.url) + trelloCardBtnsHtml(x.c) + '</div></td></tr>';
       }).join('') + '</tbody></table>';
+    document.getElementById('dnr-toggle').onclick = function() { noReactOpen = !noReactOpen; renderNoReactionPanel(); };
   }
   function renderDashboard() {
     if (!dashEl || currentView !== 'dashboard') return;
