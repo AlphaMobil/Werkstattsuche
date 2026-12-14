@@ -622,6 +622,21 @@
     ['land', 'Land'], ['kundengruppe', 'Kundengruppe']];
   var WSPALTEN = 'id,kundennr,status,firma,vorname,nachname,telefon,mobil,email,fax,strasse,plz,ort,land,kundengruppe,notiz,lat,lon,geo_adresse,aktualisiert,geaendert_von';
   var ws = { rows: [], q: '', f: 'alle', loaded: false };
+  // Labels wie in JTL (Kunde → Label hinzufügen); gespeichert als Text „Aktiv, Eingetragen 2L“
+  var LABELS = ['Geschlossen', 'Aktiv', 'Auf Nachfrage', 'Email', 'Nur Telefon', 'Eingetragen 2L', 'Kein Interesse', 'Klärung'];
+  var labelKey = function (x) { return String(x || '').toLowerCase().replace(/ä/g, 'ae').replace(/[^a-z0-9]/g, ''); };
+  var LABEL_ALIAS = { email: 'Email', email2: 'Email', klaerung: 'Klärung', klarung: 'Klärung', eingetragen2l: 'Eingetragen 2L', eingetragen: 'Eingetragen 2L' };
+  LABELS.forEach(function (l) { LABEL_ALIAS[labelKey(l)] = l; });
+  function labelListe(v) {
+    var seen = {}, out = [];
+    String(v || '').split(/\s*[,;|]\s*/).forEach(function (x) {
+      x = x.trim(); if (!x) return;
+      var l = LABEL_ALIAS[labelKey(x)] || x;
+      if (!seen[l]) { seen[l] = 1; out.push(l); }
+    });
+    return out.sort(function (a, b) { var i = LABELS.indexOf(a), j = LABELS.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+  }
+  var hatLabel = function (w, l) { return labelListe(w.status).indexOf(l) >= 0; };
   var wName = function (w) { return w.firma || [w.vorname, w.nachname].filter(Boolean).join(' ') || 'Ohne Namen'; };
   var wAdr = function (w) { return [w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '); };
 
@@ -655,7 +670,7 @@
   // Eine kopierte Zeile (z. B. aus JTL oder der alten Tabelle) in Felder zerlegen.
   // Standardformat (Tab): Status, Nummer, Firma, Nachname, Vorname, Telefon, Mobil, E-Mail, Straße, PLZ, Ort, Land, Kundengruppe[, Fax]
   // Weicht die Zeile davon ab, werden die Felder am Inhalt erkannt (E-Mail, PLZ, Telefonnummern, Status-Wörter …).
-  var STATUS_RE = /^(aktiv|e-?mail|nur telefon|auf nachfrage|geschlossen|gesperrt|eingetragen|inaktiv)\b/i;
+  var STATUS_RE = /^(aktiv|e-?mail|nur telefon|auf nachfrage|geschlossen|gesperrt|eingetragen|inaktiv|kein interesse|kl(ä|ae|a)rung)\b/i;
   var LAND_RE = /^(deutschland|österreich|oesterreich|schweiz|niederlande|polen|dänemark|frankreich|luxemburg|belgien|tschechien)$/i;
   var GRUPPE_RE = /^(werkstatt\s*\/\s*händler|werkstatt|händler|endkunde|partner)$/i;
   function parseZeile(line) {
@@ -704,6 +719,7 @@
       if (rest[3]) o.notiz = rest.slice(3).map(function (x) { return x.c; }).join(' · ');
     }
     if (o.plz) o.plz = String(o.plz).padStart(5, '0');
+    if (o.status) o.status = labelListe(o.status).join(', ');
     return o;
   }
 
@@ -734,14 +750,15 @@
     return alleWerkstaetten(WSPALTEN).then(function (rows) { ws.rows = rows; ws.loaded = true; drawW(); })
       .catch(function (e) { var l = $('cw-list'); if (l) l.innerHTML = '<div class="dash-error">' + esc(e.message || e) + '</div>'; });
   }
-  var WFILTER = [['alle', 'Alle'], ['aktiv', 'Aktiv', function (w) { return /(^|,\s*)aktiv/i.test(w.status || ''); }],
-    ['telefon', 'Nur Telefon', function (w) { return /nur telefon/i.test(w.status || ''); }], ['email', 'E-Mail', function (w) { return /^e-?mail/i.test(w.status || ''); }],
-    ['zu', 'Geschlossen / gesperrt', function (w) { return /geschlossen|gesperrt/i.test((w.status || '') + ' ' + (w.firma || '')); }],
-    ['ohne', 'Ohne Standort', function (w) { return w.lat == null; }]];
+  var WFILTER = [['alle', 'Alle']].concat(LABELS.map(function (l) { return [l, l, function (w) { return hatLabel(w, l); }]; }),
+    [['ohne_label', 'Ohne Label', function (w) { return !labelListe(w.status).length; }], ['ohne', 'Ohne Standort', function (w) { return w.lat == null; }]]);
+  function labelChips(v) {
+    return labelListe(v).map(function (l) { return '<span class="crm-badge' + (/^(Geschlossen|Kein Interesse)$/.test(l) ? ' amber' : l === 'Aktiv' ? ' ok' : l === 'Klärung' ? ' blue' : '') + '">' + esc(l) + '</span>'; }).join(' ');
+  }
   function drawW() {
     var l = $('cw-list'); if (!l) return;
     var norm = function (v) { return String(v || '').toLowerCase(); }, q = norm(ws.q), qd = ws.q.replace(/\D/g, '');
-    $('cw-tabs').innerHTML = WFILTER.map(function (x) { var n = x[2] ? ws.rows.filter(x[2]).length : ws.rows.length; return '<button type="button" class="crm-tab' + (ws.f === x[0] ? ' on' : '') + '" data-f="' + x[0] + '">' + x[1] + '<span class="n">' + n + '</span></button>'; }).join('');
+    $('cw-tabs').innerHTML = WFILTER.map(function (x) { var n = x[2] ? ws.rows.filter(x[2]).length : ws.rows.length; if (!n && x[0] !== ws.f && x[0] !== 'alle' && LABELS.indexOf(x[0]) < 0) return ''; return '<button type="button" class="crm-tab' + (ws.f === x[0] ? ' on' : '') + '" data-f="' + x[0] + '">' + x[1] + '<span class="n">' + n + '</span></button>'; }).join('');
     var fil = (WFILTER.find(function (x) { return x[0] === ws.f; }) || [])[2];
     var rows = ws.rows.filter(function (w) {
       if (fil && !fil(w)) return false;
@@ -754,7 +771,7 @@
       rows.slice(0, 400).map(function (w) {
         return '<tr data-w="' + w.id + '" tabindex="0"><td class="cw-nr">' + esc(w.kundennr || '') + '</td><td><b>' + esc(wName(w)) + '</b>' + (w.firma && (w.vorname || w.nachname) ? '<small>' + esc([w.vorname, w.nachname].filter(Boolean).join(' ')) + '</small>' : '') + '</td>' +
           '<td>' + tel(w.telefon) + (w.mobil ? '<small>' + tel(w.mobil) + '</small>' : '') + '</td><td>' + (w.email ? '<a href="mailto:' + esc(w.email) + '">' + esc(w.email) + '</a>' : '') + '</td>' +
-          '<td>' + esc(wAdr(w)) + '</td><td>' + (w.status ? '<span class="crm-badge' + (/geschlossen|gesperrt/i.test(w.status) ? ' amber' : /(^|,\s*)aktiv/i.test(w.status) ? ' ok' : '') + '">' + esc(w.status.replace(/,?\s*Eingetragen 2L/i, '') || w.status) + '</span>' : '') + '</td>' +
+          '<td>' + esc(wAdr(w)) + '</td><td class="cw-labels">' + labelChips(w.status) + '</td>' +
           '<td>' + (w.lat != null ? '✓' : '<span class="crm-badge amber">fehlt</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' + (rows.length > 400 ? '<p class="dash-hint">' + (rows.length - 400) + ' weitere, bitte Suche eingrenzen.</p>' : '')
       : '<div class="dash-empty">Keine Treffer.</div>';
@@ -766,14 +783,34 @@
       '<form class="crm-form" id="cw-f">' +
       '<label class="wide">Zeile einfügen<textarea class="crm-input" id="cw-paste" rows="2" placeholder="Kopierte Zeile hier einfügen, z. B. aus JTL oder der alten Tabelle. Die Felder werden automatisch ausgefüllt."></textarea></label>' +
       '<p class="dash-hint wide" id="cw-pinfo" style="margin:0"></p>' +
-      WF.map(function (x) { return '<label' + (x[0] === 'status' ? ' class="wide"' : '') + '>' + x[1] + '<input class="crm-input" name="' + x[0] + '" value="' + esc(w[x[0]] || '') + '"' + (x[0] === 'plz' ? ' inputmode="numeric" maxlength="5"' : '') + '></label>'; }).join('') +
+      WF.map(function (x) {
+        if (x[0] === 'status') return '<div class="wide cw-ms-wrap"><span class="cw-ms-lab">Labels (wie in JTL)</span><input type="hidden" name="status" value="' + esc(labelListe(w.status).join(', ')) + '">' +
+          '<button type="button" class="crm-input cw-ms-btn" id="cw-ms-btn" aria-haspopup="listbox"></button><div class="cw-ms-pop" id="cw-ms-pop" hidden role="listbox" aria-multiselectable="true"></div></div>';
+        return '<label>' + x[1] + '<input class="crm-input" name="' + x[0] + '" value="' + esc(w[x[0]] || '') + '"' + (x[0] === 'plz' ? ' inputmode="numeric" maxlength="5"' : '') + '></label>'; }).join('') +
       '<label class="wide">Notiz<textarea class="crm-input" name="notiz">' + esc(w.notiz || '') + '</textarea></label>' +
       '<p class="dash-hint wide" id="cw-geo" style="margin:0">' + (w.lat != null ? 'Standort: ' + w.lat.toFixed(5) + ', ' + w.lon.toFixed(5) + (w.geo_adresse ? ' (' + esc(w.geo_adresse) + ')' : '') : 'Standort wird beim Speichern aus der Adresse ermittelt.') +
       (w.aktualisiert ? '<br>Zuletzt geändert ' + fmtD(w.aktualisiert) + (w.geaendert_von ? ' von ' + esc(w.geaendert_von) : '') : '') + '</p>' +
       '<div class="crm-acts wide"><button class="dash-btn" type="submit" id="cw-save">Speichern</button>' +
       (!neu ? '<button type="button" class="crm-btn2" id="cw-geo-btn">Standort neu ermitteln</button><button type="button" class="crm-btn2" id="cw-del" style="color:var(--danger)">Löschen</button>' : '') + '</div></form>');
     var f = $('cw-f'), multi = null;
-    var fill = function (o) { Object.keys(o).forEach(function (k) { var el = f.elements[k]; if (el && o[k]) el.value = o[k]; }); };
+    // Mehrfachauswahl der Labels: Knopf zeigt die gewählten, Klick öffnet die Liste mit Häkchen
+    var msBtn = $('cw-ms-btn'), msPop = $('cw-ms-pop');
+    var msSync = function () {
+      var sel = labelListe(f.elements.status.value);
+      f.elements.status.value = sel.join(', ');
+      msBtn.innerHTML = (sel.length ? labelChips(sel.join(',')) : '<span class="cw-ms-ph">Labels wählen …</span>') + '<span class="cw-ms-caret">▾</span>';
+      msPop.innerHTML = LABELS.concat(sel.filter(function (l) { return LABELS.indexOf(l) < 0; })).map(function (l) {
+        return '<label class="cw-ms-opt"><input type="checkbox" value="' + esc(l) + '"' + (sel.indexOf(l) >= 0 ? ' checked' : '') + '> ' + esc(l) + '</label>';
+      }).join('');
+    };
+    msBtn.onclick = function () { msPop.hidden = !msPop.hidden; };
+    msPop.addEventListener('change', function () {
+      f.elements.status.value = [].slice.call(msPop.querySelectorAll('input:checked')).map(function (c) { return c.value; }).join(', ');
+      var offen = !msPop.hidden; msSync(); msPop.hidden = !offen;
+    });
+    d.addEventListener('click', function (e) { if (!msPop.hidden && !e.target.closest('.cw-ms-wrap')) msPop.hidden = true; });
+    msSync();
+    var fill = function (o) { Object.keys(o).forEach(function (k) { var el = f.elements[k]; if (el && o[k]) el.value = o[k]; }); msSync(); };
     $('cw-paste').addEventListener('input', function (e) {
       var lines = e.target.value.split(/\r?\n/).filter(function (x) { return x.trim(); });
       var info = $('cw-pinfo');
@@ -781,7 +818,7 @@
       if (lines.length === 1) {
         var o = parseZeile(lines[0]); multi = null;
         if (!o) return;
-        WF.forEach(function (x) { if (x[0] !== 'land' && x[0] !== 'kundengruppe') f.elements[x[0]].value = ''; });
+        WF.forEach(function (x) { if (x[0] !== 'land' && x[0] !== 'kundengruppe') f.elements[x[0]].value = ''; }); msSync();
         fill(o); if (o.notiz) f.elements.notiz.value = o.notiz;
         info.textContent = 'Felder ausgefüllt. Bitte kurz prüfen und speichern.';
       } else {
