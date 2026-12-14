@@ -4494,7 +4494,7 @@
       var phoneDigits = (item.w.phone || '').replace(/[^\d+]/g, '');
       var phoneHtml = item.w.phone
         ? '<a class="wc-phone" href="tel:' + phoneDigits + '"><span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2"/></svg></span>' + item.w.phone + '</a>'
-        : '<span class="wc-phone-empty">keine Nummer hinterlegt</span>';
+        : ''; // kein Leer-Hinweis (Nick, 14.12.): nur zeigen, was da ist
       var copyText = item.w.name + '\n' + item.w.street + '\n' + item.w.plz + ' ' + item.w.city +
         (item.w.phone ? '\n' + item.w.phone : '') + (item.w.mobile ? '\n' + item.w.mobile : '') + (item.w.email ? '\n' + item.w.email : '');
       var labelHtml = item.w.label
