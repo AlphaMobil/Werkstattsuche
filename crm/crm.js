@@ -247,7 +247,7 @@
       box.innerHTML =
         '<div class="ak-top"><div><h2 class="ak-name">' + esc(name) + '</h2>' +
         '<div class="ak-meta">' + tags.map(esc).join(' · ') + '</div></div>' +
-        '<div class="ak-acts"><div class="qa-btns"><button type="button" class="qa-tel" data-qa="tel">Anrufen</button><button type="button" class="qa-wa" data-qa="wa" hidden>WhatsApp</button>' + (k.email ? '<a class="qa-mail" id="qa-mail-direkt" href="mailto:' + esc(encodeURIComponent(k.email).replace(/%40/g, '@')) + '">E-Mail</a><button type="button" class="qa-mail qa-vorlage" data-qa="mail" title="E-Mail mit Vorlage">Mit Vorlage</button>' : '<button type="button" class="qa-mail" data-qa="mail">E-Mail</button>') + '</div>' +
+        '<div class="ak-acts"><div class="qa-btns" hidden><button type="button" class="qa-tel" data-qa="tel">Anrufen</button><button type="button" class="qa-wa" data-qa="wa" hidden>WhatsApp</button>' + (k.email ? '<a class="qa-mail" id="qa-mail-direkt" href="mailto:' + esc(encodeURIComponent(k.email).replace(/%40/g, '@')) + '">E-Mail</a><button type="button" class="qa-mail qa-vorlage" data-qa="mail" title="E-Mail mit Vorlage">Mit Vorlage</button>' : '<button type="button" class="qa-mail" data-qa="mail">E-Mail</button>') + '</div>' +
         '<button type="button" class="crm-btn2" id="crm-edit">Bearbeiten</button>' +
         (akt && akt.url ? '<a class="ak-btn" href="' + esc(akt.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') + '</div></div>' +
         (akt ? '<ol class="ak-steps" title="Status von: ' + esc(akt.titel) + '">' + STEPS.map(function (s, i) {
@@ -289,6 +289,11 @@
       var neuLaden = function () { if (state.sel === id) showCustomer(id); };
       offene.forEach(function (c) { wvBox(box.querySelector('[data-wv="' + c.id.replace(/"/g, '') + '"]'), c, eins(c.crm_wiedervorlagen), neuLaden); });
       var ctx = { k: k, v: v0, akt: akt, teil: teile.length ? teile[0].t.teil : '', termin: akt && akt.faellig ? new Date(akt.faellig).toLocaleString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', nachher: neuLaden };
+      // Schnellaktionen vorerst nur für die Freigabeliste (Nick 14.12.)
+      client().auth.getSession().then(function (rs) {
+        var mail = String((rs.data && rs.data.session && rs.data.session.user && rs.data.session.user.email) || '').toLowerCase();
+        var qb = box.querySelector('.qa-btns'); if (qb && SCHNELLAKTIONEN_FUER.indexOf(mail) >= 0) qb.hidden = false;
+      });
       box.querySelector('.qa-btns').onclick = function (e) { var b = e.target.closest('[data-qa]'); if (b) schnell(b.dataset.qa, ctx); };
       // E-Mail: Klick öffnet direkt das Mailprogramm des Computers (mailto), Vermerk im Verlauf
       var md = $('qa-mail-direkt'); if (md) md.addEventListener('click', function () { verlauf({ customer_id: k.id, case_id: akt ? akt.id : null, art: 'nachricht', text: 'E-Mail an ' + k.email + ' geöffnet' }); });
@@ -756,6 +761,8 @@
   // Nur die Werkstatt-Verwaltung darf die Seite nutzen; die Datenbank erlaubt Schreiben ebenfalls nur ihr
   // (supabase/migrations/008_werkstaetten_nur_admin.sql). Lesen für die Werkstattsuche bleibt für alle im Team.
   var WERKSTATT_ADMINS = ['nn@alpha-mobil.com'];
+  // Anrufen / E-Mail / Mit Vorlage im Kundenkonto vorerst nur für diese Adressen
+  var SCHNELLAKTIONEN_FUER = ['nn@alpha-mobil.com'];
   function istWerkstattAdmin() {
     var c = client(); if (!c) return Promise.resolve(false);
     return c.auth.getSession().then(function (r) {
