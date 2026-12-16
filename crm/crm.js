@@ -10,6 +10,81 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var fmtD = function (iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
   var $ = function (id) { return document.getElementById(id); };
+
+  /* Kommentare aus Trello lesbar machen (E-Mail-Verläufe, @-Erwähnungen, Trello-Markdown).
+   * Alles wird zuerst escaped, danach nur feste Muster in eigenes HTML verwandelt. */
+  var KM_ZITAT = [
+    /^[ \t]*Am .{4,120}?schrieb\b.*$/im,
+    /^[ \t]*On .{4,120}?wrote:.*$/im,
+    /^[ \t]*-{2,}\s*(Ursprüngliche Nachricht|Original Message|Weitergeleitete Nachricht|Forwarded message)\s*-*.*$/im,
+    /^[ \t]*(Von|From)[ \t]*:.*\n(?:.*\n){0,3}?[ \t]*(Gesendet|Sent|Datum|Date|An|To|Betreff|Subject)[ \t]*:/im,
+    /^[ \t]*>/m
+  ];
+  var KM_RAUSCHEN = /^[ \t]*(Gesendet mit der mobilen Mail App|Von meinem (iPhone|iPad|Smartphone|Samsung.*) gesendet|Gesendet von meinem .*|Sent from my .*|Gesendet von Outlook.*|Get Outlook for .*|Diese Nachricht wurde von meinem .* gesendet\.?)[ \t]*$/gim;
+  function kmSauber(t) {
+    return String(t == null ? '' : t)
+      .replace(/\r/g, '').replace(/[​‌‍⁠﻿]/g, '').replace(/ /g, ' ')
+      .replace(/\\([<>\[\]_*#-])/g, '$1')
+      .replace(/<?\[([^\]\n]{1,200})\]\(mailto:[^)\s]+(?:\s+"[^"]*")?\)\\?>?/g, '<$1>')
+      .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^)\s]+)(?:\s+"[^"]*")?\)/g, function (m, txt, url) { return txt === url ? url : txt + ' (' + url + ')'; })
+      .replace(KM_RAUSCHEN, '')
+      .replace(/^[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function kmTeilen(t) {
+    var pos = -1;
+    KM_ZITAT.forEach(function (re) { var m = re.exec(t); if (m && (pos < 0 || m.index < pos)) pos = m.index; });
+    if (pos < 0) return { neu: t, zitat: '' };
+    return { neu: t.slice(0, pos).trim(), zitat: t.slice(pos).trim() };
+  }
+  function kmKopf(z) {
+    var f = function (re) { var m = re.exec(z); return m ? m[1].replace(/<[^>]*>|"/g, '').replace(/\s+/g, ' ').trim() : ''; };
+    return {
+      von: f(/^[ \t]*(?:Von|From)[ \t]*:[ \t]*(.+)$/im) || f(/^[ \t]*Am .{4,60}? (?:um .{4,8} )?schrieb[ \t]+(.+?)[:]?$/im),
+      betreff: f(/^[ \t]*(?:Betreff|Subject)[ \t]*:[ \t]*(.+)$/im)
+    };
+  }
+  // escaped Text -> HTML mit fett, Links und @-Erwähnungen
+  function kmZeilen(t) {
+    return esc(t)
+      .replace(/\*\*([^*\n]{1,200})\*\*/g, '<b>$1</b>')
+      .replace(/(^|[\s(])@([a-z0-9_]{3,40})\b/gi, function (m, vor, n) { return vor + '<span class="km-at">' + (n.toLowerCase() === 'board' ? 'an alle' : '@' + n) + '</span>'; })
+      .replace(/https?:\/\/[^\s<>"')]+/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + (u.length > 50 ? u.slice(0, 47) + '…' : u) + '</a>'; })
+      .replace(/^[ \t]*[-•*][ \t]+/gm, '• ');
+  }
+  // Volle Darstellung eines Kommentars (Popup, Verlauf)
+  function komHTML(text) {
+    var t = kmSauber(text), ki = /^🤖\s*KI-Prüfung:?\s*/.test(t);
+    if (ki) t = t.replace(/^🤖\s*KI-Prüfung:?\s*/, '');
+    var s = kmTeilen(t), kopf = s.zitat ? kmKopf(s.zitat) : null, mail = !!(kopf && (kopf.von || kopf.betreff));
+    var neu = s.neu, zitat = s.zitat;
+    if (!neu && zitat) { // nur eingefügte Mail: Kopfzeilen weg, Inhalt zeigen
+      var body = zitat.replace(/^(?:[ \t]*(?:Am .{4,120}?schrieb.*|(?:Von|From|Gesendet|Sent|Datum|Date|An|To|Cc|Betreff|Subject)[ \t]*:.*)?\n)+/i, '');
+      var weiter = kmTeilen(body.replace(/^\s+/, '')); neu = weiter.neu; zitat = weiter.zitat;
+    }
+    var badges = (ki ? '<span class="km-tag ki">KI-Prüfung</span>' : '') + (mail ? '<span class="km-tag mail">E-Mail</span>' : '') +
+      (kopf && kopf.betreff ? '<span class="km-betreff">' + esc(kopf.betreff) + '</span>' : '');
+    var lang = neu.length > 450 || neu.split('\n').length > 8;
+    return '<div class="km">' + (badges ? '<div class="km-kopf">' + badges + '</div>' : '') +
+      (neu ? '<div class="km-text' + (lang ? ' zu' : '') + '">' + kmZeilen(neu) + '</div>' + (lang ? '<button type="button" class="km-mehr">Ganzen Text anzeigen</button>' : '') : '') +
+      (zitat ? '<details class="km-zitat"><summary>' + (mail ? 'Vorherige E-Mail' + (kopf.von ? ' von ' + esc(kopf.von) : '') : 'Zitierter Text') + '</summary><div class="km-text">' + kmZeilen(kmSauber(zitat)) + '</div></details>' : '') + '</div>';
+  }
+  // Kurzfassung als einfacher Text (Vorschauen, Tooltips)
+  function komKurz(text, n) {
+    var t = kmSauber(text).replace(/^🤖\s*KI-Prüfung:?\s*/, 'KI-Prüfung: '), s = kmTeilen(t), x = s.neu || s.zitat;
+    x = x.replace(/\*\*/g, '').replace(/(^|\s)@board\b/gi, '$1').replace(/\s+/g, ' ').trim();
+    return n && x.length > n ? x.slice(0, n - 1) + '…' : x;
+  }
+  // gleiche Kommentare (z. B. doppelt eingefügte Mails) nur einmal zeigen
+  function komEinmal(liste) {
+    var ges = {};
+    return liste.filter(function (x) { var k = komKurz(x.text).toLowerCase().replace(/[^a-z0-9äöüß]/g, '').slice(0, 300); if (!k) return true; if (ges[k]) { ges[k].doppelt = (ges[k].doppelt || 1) + 1; return false; } ges[k] = x; return true; });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.km-mehr, .km-zitat > summary');
+    if (!b) return;
+    e.stopPropagation();
+    if (b.classList.contains('km-mehr')) { var tx = b.previousElementSibling; var zu = tx.classList.toggle('zu'); b.textContent = zu ? 'Ganzen Text anzeigen' : 'Weniger anzeigen'; }
+  }, true);
   var KCOLS = ['Offen', 'Diese Woche', 'In Arbeit', 'Warten', 'Erledigt'];
   var BEREICHE = ['Büro', 'Lager', 'Werkstatt', 'Fuhrpark', 'Partner', 'IT', 'Vertrieb'];
   var state = { filter: 'alle', q: '', sel: null, partners: {}, tasks: [], chan: null, lastSync: '' };
@@ -346,7 +421,7 @@
             '<ol class="ak-steps">' + STEPS.map(function (s, i) { return '<li class="' + (i < step ? 'done' : i === step ? 'now' : '') + '">' + s + '</li>'; }).join('') + '</ol>' +
             '<div class="ak-facts">' + fct('Trello-Board', esc(kurz(pName(akt.partner_id)))) + fct('Angelegt', fmtD(akt.angelegt)) +
               '<div class="' + (ohneBew >= 7 ? 'r' : '') + '"><div class="am-sub" style="margin:0">Ohne Bewegung</div><b>' + (ohneBew ? ohneBew + (ohneBew === 1 ? ' Tag' : ' Tage') : 'heute') + '</b></div>' +
-              fct('Letzter Eintrag', aktKom ? '<span title="' + esc(aktKom.text) + '">' + esc(String(aktKom.text).slice(0, 60)) + (String(aktKom.text).length > 60 ? '…' : '') + '</span>' : '') + '</div></div>'
+              fct('Letzter Eintrag', aktKom ? '<span title="' + esc(komKurz(aktKom.text, 500)) + '">' + esc(komKurz(aktKom.text, 60)) + '</span>' : '') + '</div></div>'
           : '<div class="ak-card ak-akt"><div class="ak-ah"><div><div class="ak-lab">Kein offener Fall</div><h3 class="ak-akt-leer">Letzter Fall: <button type="button" class="ak-lnk" data-case="' + esc(akt.id) + '">' + esc(akt.titel) + '</button></h3></div>' + stBadge(akt) + '</div></div>') : '') +
         (WIEDERVORLAGEN_AN && offene.length ? '<div class="wv-kunde">' + offene.map(function (c) { return '<div class="wv-fall"><div class="wv-titel">Nächster Schritt' + (offene.length > 1 ? ' · ' + esc(c.titel) : '') + '</div><div data-wv="' + esc(c.id) + '"></div></div>'; }).join('') + '</div>' : '') +
         '<div class="ak-cols"><aside>' +
@@ -400,7 +475,7 @@
     var tn = Object.keys(tl);
     return '<div class="ak-fall' + (offen ? ' open' : '') + '"><button type="button" class="ak-ch"><time>' + fmtD(c.angelegt) + '</time><b>' + esc(c.titel) + '<small>' + esc(kurz(pName(c.partner_id))) + '</small></b>' + stBadge(c) + '<i aria-hidden="true">›</i></button>' +
       '<div class="ak-cb">' +
-      (koms.length ? '<ul class="ak-work">' + koms.slice(0, 5).map(function (x) { return '<li>' + esc(String(x.text).slice(0, 400)) + '<small>' + esc(x.autor || '') + (x.autor ? ' · ' : '') + fmtD(x.datum) + '</small></li>'; }).join('') + '</ul>' + (koms.length > 5 ? '<p class="am-sub">… ' + (koms.length - 5) + ' ältere Kommentare</p>' : '') : '') +
+      (koms.length ? '<ul class="ak-work">' + komEinmal(koms).slice(0, 5).map(function (x) { return '<li>' + esc(komKurz(x.text, 400)) + '<small>' + esc(x.autor || '') + (x.autor ? ' · ' : '') + fmtD(x.datum) + '</small></li>'; }).join('') + '</ul>' + (koms.length > 5 ? '<p class="am-sub">… ' + (koms.length - 5) + ' ältere Kommentare</p>' : '') : '') +
       (w.length ? '<ul class="ak-checks">' + w.slice(0, 8).map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '') +
       (tn.length ? '<div class="ak-parts">' + tn.map(function (n) { return '<span>' + esc(n) + (tl[n] > 1 ? ' ' + tl[n] + '×' : '') + '</span>'; }).join('') + '</div>' : '') +
       (!koms.length && !w.length && !tn.length ? '<p class="am-sub">Noch keine Einträge.</p>' : '') +
@@ -457,7 +532,7 @@
     return '<div class="crm-case' + (c.status !== 'offen' ? ' done' : '') + '" data-case="' + esc(c.id) + '" role="button" tabindex="0"><div class="crm-case-top"><span>' + esc(c.titel) + '</span>' + stBadge(c) + '</div>' +
       '<div class="crm-case-meta">' + fmtD(c.angelegt) + ' · ' + esc(pName(c.partner_id)) + (c.url ? ' · <a class="crm-link" href="' + esc(c.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') + '</div>' +
       (w.length ? '<ul>' + w.slice(0, 6).map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + (w.length > 6 ? '<li>… ' + (w.length - 6) + ' weitere</li>' : '') + '</ul>' : '') +
-      koms.slice(0, 3).map(function (x) { return '<div class="crm-case-meta" style="margin-top:6px">' + fmtD(x.datum) + ': ' + esc(String(x.text).slice(0, 200)) + '</div>'; }).join('') +
+      koms.slice(0, 3).map(function (x) { return '<div class="crm-case-meta" style="margin-top:6px">' + fmtD(x.datum) + ': ' + esc(komKurz(x.text, 200)) + '</div>'; }).join('') +
       (koms.length > 3 ? '<div class="crm-case-meta">… ' + (koms.length - 3) + ' weitere Kommentare</div>' : '') + '</div>';
   }
 
@@ -490,7 +565,7 @@
         (felder.length ? '<div class="crm-facts">' + felder.map(function (x) { return fact(x, f[x]); }).join('') + '</div>' : '') +
         (checks.length ? '<div class="crm-sub">Checkliste</div><ul class="crm-work">' + checks.map(function (x) { return '<li>' + '' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '') +
         ((c.case_parts || []).length ? '<div class="crm-sub">Ersatzteile</div>' + teileHTML(c.case_parts.slice().sort(function (a, b) { return (b.datum || '').localeCompare(a.datum || ''); }).map(function (t) { return { t: t, c: c }; }), true) : '') +
-        (kom.length ? '<div class="crm-sub">Durchgeführte Arbeiten und Verlauf</div><ul class="crm-work">' + kom.map(function (x) { return '<li>' + esc(x.text) + '<small>' + esc(x.autor || '') + ' · ' + fmtD(x.datum) + '</small></li>'; }).join('') + '</ul>' : '') +
+        (kom.length ? '<div class="crm-sub">Durchgeführte Arbeiten und Verlauf</div><ul class="crm-work">' + komEinmal(kom).map(function (x) { return '<li>' + komHTML(x.text) + '<small>' + esc(x.autor || '') + ' · ' + fmtD(x.datum) + (x.doppelt ? ' · ' + x.doppelt + '× eingetragen' : '') + '</small></li>'; }).join('') + '</ul>' : '') +
         '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Kartenbeschreibung</summary><div class="crm-desc">' + esc(c.beschreibung) + '</div></details>' +
         '<div class="crm-acts">' + (c.url ? '<a class="crm-trello" href="' + esc(c.url) + '" target="_blank" rel="noopener">In Trello öffnen ↗</a>' : '') +
         (c.customer_id ? '' : '<button type="button" class="dash-btn" id="crm-new-from">Neues Kundenkonto anlegen</button>') +
@@ -1254,7 +1329,7 @@
         var kopf = t !== tag ? '<div class="tl-day">' + (t === new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) ? 'Heute' : t) + '</div>' : ''; tag = t;
         return kopf + '<div class="tl-ev"' + (e.c ? ' data-case="' + esc(e.c.id) + '" role="button" tabindex="0"' : '') + '><span class="tl-ic" style="background:' + a[1] + '">' + a[2] + '</span>' +
           '<div class="tl-m">' + dt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' · ' + a[0] + (e.m ? ' · ' + esc(e.m) : '') + (e.c ? ' · ' + esc(e.c.titel) : '') + '</div>' +
-          '<div class="tl-x">' + esc(String(e.t || '').slice(0, 600)) + '</div></div>';
+          '<div class="tl-x">' + (e.a === 'kommentar' ? komHTML(e.t) : esc(String(e.t || '').slice(0, 600))) + '</div></div>';
       }).join('') + '</div>' + (sicht.length > max ? '<p class="am-sub">… ' + (sicht.length - max) + ' ältere Einträge</p>' : '') : '<p class="am-sub">Keine Einträge.</p>');
   }
 

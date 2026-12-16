@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Alpha-Mobil">
 
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -2766,11 +2766,11 @@
   </div>
   <div id="tp-week" hidden></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <!-- Microsoft-Anmeldung (für die Outlook-/Microsoft-365-Anbindung im Dashboard) -->
-<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js" integrity="sha384-8zg7Eb13Jv4vByCkXozj1LKSUykPghS+Zp1Q9BA8lYkMDbushxoDjh+RQ+4r1DNd" crossorigin="anonymous"></script>
 <!-- CRM: Supabase (Kundenkonten, Kanban) -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script src="crm/config.js"></script>
 <script src="crm/crm.js"></script>
 <link rel="stylesheet" href="touren/touren.css">
@@ -4105,7 +4105,7 @@
     }
     var html = '';
     boards.forEach(function(b) {
-      html += '<div class="trello-board-name">' + b.name + '</div>';
+      html += '<div class="trello-board-name">' + escapeAttrCase(b.name) + '</div>';
       if (!b.entries.length) {
         html += '<div class="trello-empty">Keine Karten mit PLZ im Titel gefunden.</div>';
         return;
@@ -4508,7 +4508,7 @@
           '<div class="wc-dist">' + item.km.toFixed(1) + ' km</div>' +
           labelHtml +
         '</div>' +
-        '<div class="wc-name">' + item.w.name + '</div>' +
+        '<div class="wc-name">' + escapeAttrCase(item.w.name) + '</div>' +
         (item.w.contact ? '<div class="wc-addr">' + escapeAttr(item.w.contact) + '</div>' : '') +
         '<div class="wc-addr">' + item.w.street + '<br>' + item.w.plz + ' ' + item.w.city + '</div>' +
         phoneHtml +
@@ -4517,7 +4517,7 @@
         '</div>';
       L.marker([item.coord.lat, item.coord.lon], { icon: pinIcon })
         .addTo(werkstattPinLayer)
-        .bindTooltip('<b>' + item.w.name + '</b><br>' + item.w.street + '<br>' + item.w.plz + ' ' + item.w.city + (item.w.phone ? '<br>' + item.w.phone : ''), { className: 'plz-tooltip' });
+        .bindTooltip('<b>' + escapeAttrCase(item.w.name) + '</b><br>' + escapeAttrCase(item.w.street) + '<br>' + escapeAttrCase(item.w.plz) + ' ' + escapeAttrCase(item.w.city) + (item.w.phone ? '<br>' + escapeAttrCase(item.w.phone) : ''), { className: 'plz-tooltip' });
     });
 
     if (werkstattShownCount < werkstattSortedList.length) {
