@@ -65,7 +65,7 @@
 .tpw-add:hover { border-color: var(--accent); color: var(--accent); opacity: 1; }
 .tpw-note { color: var(--text-muted); font-size: 12.5px; margin-top: 10px; }
 @media (max-width: 820px) {
-  #tp-week { position: fixed; inset: 0; z-index: 4500; padding: 16px; }
+  #tp-week { position: fixed; inset: 0; z-index: 4500; padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   body.tp-woche .tpw-head::after { content: none; }
 }
 body.tp-woche #tp-map-chip { display: none !important; }
